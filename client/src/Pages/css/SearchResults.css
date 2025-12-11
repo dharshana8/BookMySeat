@@ -1,0 +1,46 @@
+.results-page {
+  padding: 40px 60px;
+}
+
+.results-page h1 {
+  margin-bottom: 20px;
+}
+
+.results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.bus-card {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  justify-content: space-between;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+}
+
+.bus-info p {
+  color: #555;
+}
+
+.bus-actions {
+  text-align: right;
+}
+
+.price {
+  font-size: 22px;
+  font-weight: bold;
+  color: #d32f2f;
+}
+
+.view-btn {
+  padding: 8px 18px;
+  background: #d32f2f;
+  color: white;
+  border-radius: 8px;
+  text-decoration: none;
+  margin-top: 8px;
+  display: inline-block;
+}

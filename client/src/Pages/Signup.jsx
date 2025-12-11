@@ -1,0 +1,103 @@
+import React, { useState } from "react";
+import "./css/Signup.css";
+
+export default function Signup({ onSignup }) {
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: ""
+  });
+
+  const [error, setError] = useState("");
+
+  function handleChange(e) {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  }
+
+  function submit(e) {
+    e.preventDefault();
+    setError("");
+
+    if (!form.name || !form.email || !form.password) {
+      setError("All fields are required.");
+      return;
+    }
+
+    if (form.password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
+    if (onSignup) onSignup(form);
+    else alert("Account created (demo).");
+  }
+
+  return (
+    <div className="signup-page">
+      <div className="signup-card">
+
+        {/* LEFT SECTION */}
+        <div className="signup-left">
+          <h1>Create Your Account</h1>
+          <p>Join us and book your trips faster than ever</p>
+
+          <form className="signup-form" onSubmit={submit}>
+            <label>Full Name</label>
+            <input
+              name="name"
+              type="text"
+              value={form.name}
+              placeholder="Your Name"
+              onChange={handleChange}
+            />
+
+            <label>Email</label>
+            <input
+              name="email"
+              type="email"
+              value={form.email}
+              placeholder="you@example.com"
+              onChange={handleChange}
+            />
+
+            <label>Password</label>
+            <input
+              name="password"
+              type="password"
+              value={form.password}
+              placeholder="••••••••"
+              onChange={handleChange}
+            />
+
+            {error && <div className="signup-error">{error}</div>}
+
+            <button className="signup-btn" type="submit">
+              Create Account
+            </button>
+          </form>
+
+          <div className="signup-foot">
+            Already have an account?
+            <a href="/login" className="link"> Login</a>
+          </div>
+        </div>
+
+        {/* RIGHT SECTION */}
+        <div className="signup-right">
+          <div className="signup-illustration">
+            <svg width="240" height="140" viewBox="0 0 220 120" fill="none">
+              <rect x="6" y="30" width="200" height="60" rx="12" fill="#d32f2f"/>
+              <rect x="22" y="40" width="36" height="30" rx="4" fill="#fff" opacity="0.85"/>
+              <rect x="66" y="40" width="36" height="30" rx="4" fill="#fff" opacity="0.85"/>
+              <rect x="110" y="40" width="36" height="30" rx="4" fill="#fff" opacity="0.85"/>
+              <circle cx="46" cy="95" r="10" fill="#2B2B2B"/>
+              <circle cx="164" cy="95" r="10" fill="#2B2B2B"/>
+            </svg>
+          </div>
+          <div className="signup-caption">Safe • Secure • Simple</div>
+        </div>
+
+      </div>
+    </div>
+  );
+}

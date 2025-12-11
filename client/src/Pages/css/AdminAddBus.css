@@ -1,0 +1,38 @@
+.addbus-page {
+  padding: 40px;
+  text-align: center;
+}
+
+.addbus-form {
+  margin: 20px auto;
+  width: 350px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.addbus-form input {
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.add-btn {
+  padding: 12px;
+  background: #d32f2f;
+  border-radius: 8px;
+  color: white;
+  cursor: pointer;
+}
+
+.buslist {
+  margin-top: 20px;
+}
+
+.bus-item {
+  background: white;
+  padding: 15px;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}

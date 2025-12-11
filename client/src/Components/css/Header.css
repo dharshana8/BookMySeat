@@ -1,0 +1,13 @@
+.site-header{ background:white; border-bottom:1px solid #eee; }
+.header-row{ display:flex; justify-content:space-between; align-items:center; padding:14px 0; }
+.logo a{ font-weight:700; color:var(--red); font-size:20px; text-decoration:none }
+.logo-img{ height:125px; width:auto; }
+.main-nav{ display:flex; gap:12px; align-items:center }
+.main-nav a{ text-decoration:none; color:var(--text); padding:6px 8px; border-radius:4px; transition:all 0.2s }
+.main-nav a:hover{ background:var(--red); color:white }
+.hamburger{ background:transparent; border:none; font-size:22px; cursor:pointer }
+@media (max-width:768px){
+  .main-nav{ position:fixed; right:0; top:56px; background:white; flex-direction:column; padding:16px; box-shadow:var(--shadow); transform:translateX(110%); transition:transform .2s }
+  .main-nav.open{ transform:translateX(0%) }
+  .hide-md{ display:block }
+}

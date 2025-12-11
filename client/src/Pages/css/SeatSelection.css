@@ -1,0 +1,39 @@
+.seat-page {
+  padding: 40px;
+  text-align: center;
+}
+
+.seat-grid {
+  margin: 30px auto;
+  display: grid;
+  grid-template-columns: repeat(4, 60px);
+  gap: 12px;
+  justify-content: center;
+}
+
+.seat {
+  width: 55px;
+  height: 55px;
+  border-radius: 8px;
+  background: #eee;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.seat.selected {
+  background: #d32f2f;
+  color: white;
+}
+
+.proceed-btn {
+  margin-top: 20px;
+  padding: 12px 25px;
+  border: none;
+  border-radius: 10px;
+  background: #d32f2f;
+  color: white;
+  cursor: pointer;
+  font-size: 16px;
+}

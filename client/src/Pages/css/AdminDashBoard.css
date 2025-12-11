@@ -1,0 +1,19 @@
+.admin-page {
+  padding: 40px;
+  text-align: center;
+}
+
+.admin-options {
+  margin-top: 30px;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+.admin-btn {
+  padding: 12px 22px;
+  background: #d32f2f;
+  border-radius: 12px;
+  color: white;
+  text-decoration: none;
+}

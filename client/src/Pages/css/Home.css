@@ -1,0 +1,83 @@
+.home-container {
+  padding: 20px 40px;
+  font-family: "Segoe UI", sans-serif;
+}
+
+/* Hero Section */
+.hero-section {
+  display: flex;
+  justify-content: space-between;
+  padding: 40px 0;
+  align-items: center;
+  background-image: url('https://res.klook.com/image/upload/v1733312446/mobility/ttd/home-pages/yipvvw2eivxmdz6aek0u.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  min-height: 400px;
+  border-radius: 12px;
+}
+
+.hero-text h1 {
+  font-size: 40px;
+  font-weight: bold;
+  color: white;
+  text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
+}
+
+.hero-text p {
+  color: white;
+  font-size: 18px;
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.7);
+}
+
+.hero-bus {
+  width: 280px;
+  opacity: 0.9;
+}
+
+/* Search Section */
+.search-section {
+  margin-top: 20px;
+}
+
+/* Offers */
+.section-title {
+  margin-top: 50px;
+  font-size: 28px;
+  text-align: center;
+}
+
+.offers-grid {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20px;
+}
+
+.offer-card {
+  width: 30%;
+  background: #fff;
+  text-align: center;
+  padding: 25px;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+}
+
+.offer-card span {
+  font-size: 40px;
+}
+
+/* Popular Routes */
+.routes-grid {
+  margin-top: 25px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+}
+
+.route-card {
+  background: #fff;
+  padding: 18px;
+  border-radius: 10px;
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+}
