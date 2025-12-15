@@ -1,14 +1,17 @@
 import React, { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import "./css/Signup.css";
 
-export default function Signup({ onSignup }) {
+export default function Signup() {
   const [form, setForm] = useState({
     name: "",
     email: "",
     password: ""
   });
-
   const [error, setError] = useState("");
+  const { signup } = useAuth();
+  const navigate = useNavigate();
 
   function handleChange(e) {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -28,8 +31,13 @@ export default function Signup({ onSignup }) {
       return;
     }
 
-    if (onSignup) onSignup(form);
-    else alert("Account created (demo).");
+    try {
+      signup(form);
+      alert("Account created successfully!");
+      navigate("/dashboard");
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   return (
@@ -78,7 +86,7 @@ export default function Signup({ onSignup }) {
 
           <div className="signup-foot">
             Already have an account?
-            <a href="/login" className="link"> Login</a>
+            <Link to="/login" className="link"> Login</Link>
           </div>
         </div>
 

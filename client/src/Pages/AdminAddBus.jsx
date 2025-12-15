@@ -1,70 +1,272 @@
 import React, { useState } from "react";
-
+import { useNavigate } from "react-router-dom";
 import { useBus } from "../context/BusContext";
+import { BUS_TYPES, AMENITIES } from "../data/buses";
 import "./css/AdminAddBus.css";
 
+export default function AdminAddBus() {
+  const navigate = useNavigate();
+  const { addBus } = useBus();
+  const [form, setForm] = useState({
+    name: "",
+    from: "",
+    to: "",
+    departure: "",
+    arrival: "",
+    fare: "",
+    totalSeats: "",
+    type: "AC Sleeper",
+    operator: "",
+    busNumber: "",
+    seatLayout: "2+2",
+    amenities: [],
+    image: "",
+    description: ""
+  });
+  const [error, setError] = useState("");
 
-export default function AdminAddBus(){
-  const { buses, addBus, editBus, deleteBus } = useBus();
-  const [form, setForm] = useState({ operator:"", from:"", to:"", departure:"", seats:30, fare:499, type:"AC Seater" });
-  const [edit, setEdit] = useState(null);
-
-  function onAdd(e){
-    e.preventDefault();
-    addBus(form);
-    setForm({ operator:"", from:"", to:"", departure:"", seats:30, fare:499, type:"AC Seater" })
+  function handleChange(e) {
+    setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function onEditSubmit(){
-    editBus(edit.id, edit);
-    setEdit(null);
+  function handleAmenityChange(amenity) {
+    const updatedAmenities = form.amenities.includes(amenity)
+      ? form.amenities.filter(a => a !== amenity)
+      : [...form.amenities, amenity];
+    setForm({ ...form, amenities: updatedAmenities });
+  }
+
+  function submit(e) {
+    e.preventDefault();
+    setError("");
+    
+    if (!form.name || !form.from || !form.to || !form.departure || !form.arrival || !form.fare || !form.totalSeats) {
+      setError("Please fill all required fields.");
+      return;
+    }
+    
+    // Validate departure time is not in the past
+    const departureTime = new Date(form.departure);
+    const now = new Date();
+    
+    if (departureTime <= now) {
+      setError("Departure time cannot be in the past. Please select a future date and time.");
+      return;
+    }
+    
+    // Validate arrival is after departure
+    const arrivalTime = new Date(form.arrival);
+    if (arrivalTime <= departureTime) {
+      setError("Arrival time must be after departure time.");
+      return;
+    }
+    
+    try {
+      const busData = {
+        ...form,
+        imageUrl: form.image, // Map image field to imageUrl
+        fare: parseInt(form.fare),
+        totalSeats: parseInt(form.totalSeats),
+        availableSeats: parseInt(form.totalSeats),
+        rating: 4.0,
+        bookedSeats: [],
+        status: "On Time"
+      };
+      delete busData.image; // Remove the image field
+      
+      addBus(busData);
+      alert("Bus added successfully!");
+      navigate("/admin");
+    } catch (err) {
+      setError("Failed to add bus. Please try again.");
+    }
   }
 
   return (
-    <div className="container" style={{padding:20}}>
-      <div className="card" style={{padding:16}}>
-        <h2>Add Bus</h2>
-        <form className="stack-sm" onSubmit={onAdd}>
-          <input placeholder="Operator" value={form.operator} onChange={e=>setForm({...form,operator:e.target.value})}/>
-          <input placeholder="From" value={form.from} onChange={e=>setForm({...form,from:e.target.value})}/>
-          <input placeholder="To" value={form.to} onChange={e=>setForm({...form,to:e.target.value})}/>
-          <input type="datetime-local" value={form.departure} onChange={e=>setForm({...form,departure:e.target.value})}/>
-          <input type="number" value={form.seats} onChange={e=>setForm({...form,seats:+e.target.value})}/>
-          <input type="number" value={form.fare} onChange={e=>setForm({...form,fare:+e.target.value})}/>
-          <button className="btn" type="submit">Add</button>
+    <div className="add-bus-page">
+      <div className="add-bus-container">
+        <div className="page-header">
+          <h1>Add New Bus</h1>
+          <button className="btn-back" onClick={() => navigate("/admin")}>
+            ← Back to Dashboard
+          </button>
+        </div>
+
+        <form className="bus-form" onSubmit={submit}>
+          <div className="form-grid">
+            <div className="form-group">
+              <label>Bus Name *</label>
+              <input
+                name="name"
+                value={form.name}
+                onChange={handleChange}
+                placeholder="Express Travels"
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Operator *</label>
+              <input
+                name="operator"
+                value={form.operator}
+                onChange={handleChange}
+                placeholder="Express Travels Pvt Ltd"
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Bus Number *</label>
+              <input
+                name="busNumber"
+                value={form.busNumber}
+                onChange={handleChange}
+                placeholder="TN01AB1234"
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Bus Type *</label>
+              <select name="type" value={form.type} onChange={handleChange}>
+                {BUS_TYPES.map(type => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>From *</label>
+              <input
+                name="from"
+                value={form.from}
+                onChange={handleChange}
+                placeholder="Chennai"
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label>To *</label>
+              <input
+                name="to"
+                value={form.to}
+                onChange={handleChange}
+                placeholder="Bangalore"
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Departure *</label>
+              <input
+                name="departure"
+                type="datetime-local"
+                value={form.departure}
+                onChange={handleChange}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Arrival *</label>
+              <input
+                name="arrival"
+                type="datetime-local"
+                value={form.arrival}
+                onChange={handleChange}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Fare (₹) *</label>
+              <input
+                name="fare"
+                type="number"
+                value={form.fare}
+                onChange={handleChange}
+                placeholder="450"
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Total Seats *</label>
+              <input
+                name="totalSeats"
+                type="number"
+                value={form.totalSeats}
+                onChange={handleChange}
+                placeholder="40"
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Seat Layout</label>
+              <select name="seatLayout" value={form.seatLayout} onChange={handleChange}>
+                <option value="1+1">1+1 (Premium)</option>
+                <option value="2+1">2+1 (Sleeper)</option>
+                <option value="2+2">2+2 (Standard)</option>
+                <option value="2+3">2+3 (Economy)</option>
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>Bus Image URL (Optional)</label>
+              <input
+                name="image"
+                value={form.image}
+                onChange={handleChange}
+                placeholder="Leave empty for default image"
+              />
+              <small style={{color: '#666', fontSize: '12px', marginTop: '4px', display: 'block'}}>
+                Default bus image will be used if left empty
+              </small>
+            </div>
+
+            <div className="form-group full-width">
+              <label>Bus Description</label>
+              <textarea
+                name="description"
+                value={form.description}
+                onChange={handleChange}
+                placeholder="Comfortable AC bus with modern amenities..."
+                rows="3"
+              />
+            </div>
+          </div>
+
+          <div className="amenities-section">
+            <label>Amenities</label>
+            <div className="amenities-grid">
+              {AMENITIES.map(amenity => (
+                <label key={amenity} className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={form.amenities.includes(amenity)}
+                    onChange={() => handleAmenityChange(amenity)}
+                  />
+                  {amenity}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {error && <div className="error-message">{error}</div>}
+
+          <div className="form-actions">
+            <button type="button" className="btn-cancel" onClick={() => navigate("/admin")}>
+              Cancel
+            </button>
+            <button type="submit" className="btn-submit">
+              Add Bus
+            </button>
+          </div>
         </form>
       </div>
-
-      <h3 style={{marginTop:20}}>Buses</h3>
-      <div style={{display:"grid",gap:12}}>
-        {buses.map(b => (
-          <div key={b.id} className="card" style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-            <div>
-              <div style={{fontWeight:700}}>{b.operator} • {b.from}→{b.to}</div>
-              <div className="small">Fare: ₹{b.fare} • Seats left: {b.seats}</div>
-            </div>
-            <div style={{display:"flex",gap:8}}>
-              <button className="btn" onClick={()=>setEdit(b)}>Edit</button>
-              <button className="btn" onClick={()=>{ if(confirm("Delete?")) deleteBus(b.id) }}>Delete</button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <Modal open={!!edit} onClose={()=>setEdit(null)}>
-        {edit && <>
-          <h3>Edit bus</h3>
-          <input value={edit.operator} onChange={e=>setEdit({...edit,operator:e.target.value})}/>
-          <input value={edit.from} onChange={e=>setEdit({...edit,from:e.target.value})}/>
-          <input value={edit.to} onChange={e=>setEdit({...edit,to:e.target.value})}/>
-          <input type="datetime-local" value={edit.departure} onChange={e=>setEdit({...edit,departure:e.target.value})}/>
-          <input value={edit.fare} onChange={e=>setEdit({...edit,fare:+e.target.value})}/>
-          <div style={{marginTop:10}}>
-            <button className="btn" onClick={onEditSubmit}>Save</button>
-            <button style={{marginLeft:8}} onClick={()=>setEdit(null)}>Cancel</button>
-          </div>
-        </>}
-      </Modal>
     </div>
-  )
+  );
 }

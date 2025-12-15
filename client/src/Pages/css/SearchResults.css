@@ -1,46 +1,506 @@
-.results-page {
-  padding: 40px 60px;
+.search-results-page {
+  padding: 20px 40px;
+  background: #f5f5f5;
+  min-height: 80vh;
 }
 
-.results-page h1 {
+.search-header {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: center;
+}
+
+.search-info {
   margin-bottom: 20px;
 }
 
-.results-list {
+.search-info h2 {
+  color: #333;
+  font-size: 24px;
+  margin-bottom: 4px;
+}
+
+.search-info p {
+  color: #666;
+  font-size: 14px;
+}
+
+.search-content {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.search-content:has(.results-section.full-width) {
+  grid-template-columns: 1fr;
+}
+
+.filters-section {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  height: fit-content;
+  padding: 0;
+}
+
+.filters-section h3 {
+  padding: 16px 20px;
+  margin: 0;
+  border-bottom: 1px solid #e9ecef;
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+}
+
+.results-section {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
-.bus-card {
+.results-section.full-width {
+  grid-column: 1 / -1;
+}
+
+.results-header {
+  background: white;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  margin-bottom: 16px;
+}
+
+.results-count strong {
+  font-size: 18px;
+  color: #333;
+}
+
+.search-stats {
+  margin-top: 8px;
+}
+
+.stat-highlight {
+  background: #e8f5e8;
+  color: #2e7d32;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sort-options {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.sort-options span {
+  font-weight: 600;
+  color: #666;
+  font-size: 14px;
+}
+
+.sort-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.sort-buttons button {
+  padding: 8px 16px;
+  border: 1px solid #ddd;
+  background: white;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: #666;
+  transition: all 0.2s;
+}
+
+.sort-buttons button:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.sort-buttons button.active {
+  background: var(--red);
+  border-color: var(--red);
+  color: white;
+}
+
+.bus-results {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.loading {
+  text-align: center;
+  padding: 40px;
   background: white;
   border-radius: 12px;
+  color: #666;
+}
+
+.modify-search {
+  margin-top: 12px;
+}
+
+.modify-btn {
+  background: transparent;
+  border: 1px solid var(--red);
+  color: var(--red);
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.2s;
+}
+
+.modify-btn:hover {
+  background: var(--red);
+  color: white;
+}
+
+.no-results,
+.search-prompt {
+  text-align: center;
+  padding: 40px;
+  background: white;
+  border-radius: 12px;
+}
+
+.no-results h3,
+.search-prompt h3 {
+  color: #333;
+  margin-bottom: 8px;
+}
+
+.no-results p,
+.search-prompt p {
+  color: #666;
+  margin-bottom: 20px;
+}
+
+.suggestions {
+  margin-top: 24px;
+  text-align: left;
+}
+
+.suggestions h4 {
+  color: #333;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.route-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.route-tag {
+  background: #f5f5f5;
+  color: var(--red);
+  padding: 6px 12px;
+  border-radius: 16px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.route-tag:hover {
+  background: var(--red);
+  color: white;
+}
+
+/* Alternative Route Suggestions */
+.alternative-suggestions {
+  margin-top: 24px;
+  text-align: left;
+}
+
+.alternative-suggestions h4 {
+  color: #333;
+  margin-bottom: 16px;
+  font-size: 16px;
+}
+
+.available-routes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.route-suggestion-card {
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.route-suggestion-card:hover {
+  background: white;
+  border-color: var(--red);
+  box-shadow: 0 2px 8px rgba(211, 47, 47, 0.1);
+  transform: translateY(-2px);
+}
+
+.route-suggestion-card h5 {
+  color: var(--red);
+  margin: 0 0 8px 0;
+  font-size: 16px;
+}
+
+.route-suggestion-card p {
+  color: #666;
+  margin: 0 0 8px 0;
+  font-size: 14px;
+}
+
+.route-price {
+  color: var(--red);
+  font-weight: 600;
+  font-size: 16px;
+  margin-right: 12px;
+}
+
+.route-time {
+  color: #666;
+  font-size: 12px;
+  background: #e9ecef;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.popular-routes-section {
+  text-align: center;
+  padding: 40px;
+  background: white;
+  border-radius: 12px;
+}
+
+.popular-routes-section h3 {
+  color: #333;
+  margin-bottom: 8px;
+  font-size: 24px;
+}
+
+.popular-routes-section p {
+  color: #666;
+  margin-bottom: 30px;
+}
+
+.popular-routes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.popular-route-card {
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 12px;
   padding: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: left;
+}
+
+.popular-route-card:hover {
+  background: white;
+  border-color: var(--red);
+  box-shadow: 0 4px 12px rgba(211, 47, 47, 0.1);
+  transform: translateY(-2px);
+}
+
+.route-info h4 {
+  color: #333;
+  margin-bottom: 8px;
+  font-size: 18px;
+}
+
+.route-info p {
+  color: var(--red);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.route-duration {
+  color: #666;
+  font-size: 12px;
+}
+
+.route-stats {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e9ecef;
+}
+
+.buses-count {
+  background: var(--red);
+  color: white;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.today-buses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+  margin: 30px 0;
+}
+
+.bus-showcase {
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  transition: all 0.2s;
+}
+
+.bus-showcase:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+}
+
+.bus-image {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+}
+
+.bus-showcase-info {
+  padding: 20px;
+}
+
+.bus-showcase-info h4 {
+  color: #333;
+  margin-bottom: 8px;
+  font-size: 18px;
+}
+
+.bus-showcase-info p {
+  color: #666;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bus-date-info {
   display: flex;
   justify-content: space-between;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+  margin-bottom: 8px;
+  padding: 8px;
+  background: #f0f8ff;
+  border-radius: 6px;
+  border-left: 3px solid var(--red);
 }
 
-.bus-info p {
-  color: #555;
+.travel-date {
+  font-size: 12px;
+  color: var(--red);
+  font-weight: 600;
 }
 
-.bus-actions {
-  text-align: right;
+.departure-time {
+  font-size: 12px;
+  color: #666;
+  font-weight: 600;
 }
 
-.price {
-  font-size: 22px;
-  font-weight: bold;
-  color: #d32f2f;
+.bus-details-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
 }
 
-.view-btn {
-  padding: 8px 18px;
-  background: #d32f2f;
-  color: white;
+.detail-item {
+  font-size: 12px;
+  color: #666;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.amenities-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.amenity-mini {
+  background: #f0f0f0;
+  color: #666;
+  padding: 2px 6px;
   border-radius: 8px;
-  text-decoration: none;
-  margin-top: 8px;
-  display: inline-block;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.showcase-price {
+  color: var(--red);
+  font-size: 20px;
+  font-weight: bold;
+  display: block;
+  margin-bottom: 16px;
+}
+
+.try-booking-btn {
+  background: var(--red);
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  width: 100%;
+  transition: all 0.2s;
+}
+
+.try-booking-btn:hover {
+  background: #b71c1c;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 1024px) {
+  .search-content {
+    grid-template-columns: 1fr;
+  }
+  
+  .filters-section {
+    order: 2;
+  }
+  
+  .results-section {
+    order: 1;
+  }
+}
+
+@media (max-width: 768px) {
+  .search-results-page {
+    padding: 10px;
+  }
+  
+  .sort-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
 }

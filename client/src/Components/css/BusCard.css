@@ -1,0 +1,470 @@
+.bus-card {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  padding: 0;
+  margin-bottom: 12px;
+  border: 1px solid #e9ecef;
+  transition: transform 0.2s, box-shadow 0.2s;
+  overflow: hidden;
+}
+
+.bus-image {
+  width: 100%;
+  height: 180px;
+  overflow: hidden;
+}
+
+.bus-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s;
+}
+
+.bus-card:hover .bus-image img {
+  transform: scale(1.05);
+}
+
+.bus-card > div:not(.bus-image) {
+  padding: 20px;
+}
+
+.bus-card .bus-header {
+  padding-top: 20px;
+}
+
+.bus-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+}
+
+.bus-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  padding: 20px 20px 0 20px;
+}
+
+.bus-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bus-name h3 {
+  color: #333;
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+.bus-type {
+  background: #f0f8ff;
+  color: #1976d2;
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 8px;
+}
+
+.bus-rating .rating {
+  background: #4caf50;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bus-route {
+  margin-bottom: 16px;
+}
+
+.route-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.departure, .arrival {
+  text-align: center;
+}
+
+.departure .time, .arrival .time {
+  display: block;
+  font-size: 18px;
+  font-weight: bold;
+  color: #333;
+}
+
+.departure .city, .arrival .city {
+  display: block;
+  font-size: 12px;
+  color: #666;
+  margin-top: 2px;
+}
+
+.duration {
+  flex: 1;
+  text-align: center;
+  position: relative;
+  margin: 0 20px;
+}
+
+.duration-line {
+  height: 2px;
+  background: #ddd;
+  margin-bottom: 4px;
+  position: relative;
+}
+
+.duration-line::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.duration-line::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.duration span {
+  font-size: 12px;
+  color: #666;
+}
+
+.delay-alert {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 4px 8px;
+  background: #fff3cd;
+  border: 1px solid #ffeaa7;
+  border-radius: 4px;
+}
+
+.delay-icon {
+  font-size: 12px;
+}
+
+.delay-text {
+  font-size: 10px;
+  color: #856404;
+  font-weight: 600;
+}
+
+.delayed-time {
+  font-size: 11px;
+  color: #ff5722;
+  font-weight: 600;
+  display: block;
+  margin-top: 2px;
+}
+
+.bus-details {
+  margin-bottom: 16px;
+}
+
+.bus-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.info-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.info-item .label {
+  color: #666;
+}
+
+.info-item span:last-child {
+  color: #333;
+  font-weight: 500;
+}
+
+.status.ontime {
+  color: #4caf50;
+  font-weight: 600;
+}
+
+.status.delayed {
+  color: #ff5722;
+  font-weight: 600;
+}
+
+.live-tracking {
+  background: #e3f2fd;
+  padding: 12px;
+  border-radius: 6px;
+  margin-top: 12px;
+  border-left: 4px solid #2196f3;
+}
+
+.live-tracking h4 {
+  color: #1976d2;
+  font-size: 12px;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tracking-info {
+  font-size: 11px;
+  color: #666;
+  line-height: 1.4;
+}
+
+.checkpoints {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.checkpoints-label {
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 8px;
+  display: block;
+  font-weight: 600;
+}
+
+.checkpoints-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+
+.checkpoint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 80px;
+  position: relative;
+}
+
+.checkpoint:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -12px;
+  width: 16px;
+  height: 2px;
+  background: #ddd;
+  z-index: 1;
+}
+
+.checkpoint-time {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--red);
+  margin-bottom: 2px;
+}
+
+.checkpoint-name {
+  font-size: 10px;
+  color: #666;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.stop-indicator {
+  color: #4caf50;
+  font-size: 8px;
+  margin-top: 2px;
+}
+
+.amenities {
+  margin-top: 12px;
+}
+
+.amenities-label {
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 6px;
+  display: block;
+}
+
+.amenities-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.amenity-tag {
+  background: #f5f5f5;
+  color: #333;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  border: 1px solid #e0e0e0;
+}
+
+.amenity-more {
+  color: var(--red);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.bus-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid #eee;
+}
+
+.price-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.duration-info {
+  margin-top: 4px;
+}
+
+.duration-info small {
+  color: #666;
+  font-size: 11px;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.track-btn {
+  background: #2196f3;
+  color: white;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.track-btn:hover {
+  background: #1976d2;
+}
+
+.price {
+  font-size: 24px;
+  font-weight: bold;
+  color: var(--red);
+}
+
+.per-seat {
+  font-size: 12px;
+  color: #666;
+}
+
+.select-seats-btn {
+  background: var(--red);
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 14px;
+}
+
+.select-seats-btn:hover:not(:disabled) {
+  background: #b71c1c;
+  transform: translateY(-1px);
+}
+
+.select-seats-btn:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .route-time {
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  .duration {
+    margin: 0;
+  }
+  
+  .duration-line {
+    width: 2px;
+    height: 20px;
+    margin: 0 auto;
+  }
+  
+  .duration-line::before,
+  .duration-line::after {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  
+  .duration-line::before {
+    top: -3px;
+  }
+  
+  .duration-line::after {
+    bottom: -3px;
+    top: auto;
+  }
+  
+  .bus-info {
+    grid-template-columns: 1fr;
+  }
+  
+  .bus-footer {
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+  }
+  
+  .price-section {
+    align-items: center;
+  }
+  
+  .action-buttons {
+    justify-content: center;
+  }
+  
+  .checkpoints-list {
+    justify-content: flex-start;
+  }
+  
+  .delay-alert {
+    flex-direction: column;
+    text-align: center;
+    gap: 2px;
+  }
+  
+  .delayed-time {
+    font-size: 10px;
+  }
+}

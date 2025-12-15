@@ -6,45 +6,79 @@ import places from "../data/places"; // if you have places.js in data folder
 export default function SearchBar({ onSearch }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [date, setDate] = useState("");
-  const [suggestions, setSuggestions] = useState([]);
+  const [date, setDate] = useState("2025-01-01"); 
+  const [fromSuggestions, setFromSuggestions] = useState([]);
+  const [toSuggestions, setToSuggestions] = useState([]);
+  const [activeField, setActiveField] = useState("");
 
   function handleFromInput(value) {
     setFrom(value);
-    showSuggestions(value);
+    setActiveField("from");
+    showSuggestions(value, "from");
   }
 
   function handleToInput(value) {
     setTo(value);
-    showSuggestions(value);
+    setActiveField("to");
+    showSuggestions(value, "to");
   }
 
-  function showSuggestions(value) {
+  function showSuggestions(value, type) {
     if (!value.trim()) {
-      setSuggestions([]);
+      if (type === "from") setFromSuggestions([]);
+      if (type === "to") setToSuggestions([]);
       return;
     }
 
     const filtered = places.filter((p) =>
-      p.toLowerCase().startsWith(value.toLowerCase())
+      p.toLowerCase().includes(value.toLowerCase())
     );
 
-    setSuggestions(filtered);
+    if (type === "from") setFromSuggestions(filtered.slice(0, 5));
+    if (type === "to") setToSuggestions(filtered.slice(0, 5));
   }
 
   function pickSuggestion(value, type) {
-    if (type === "from") setFrom(value);
-    if (type === "to") setTo(value);
-    setSuggestions([]);
+    if (type === "from") {
+      setFrom(value);
+      setFromSuggestions([]);
+    }
+    if (type === "to") {
+      setTo(value);
+      setToSuggestions([]);
+    }
+    setActiveField("");
+  }
+
+  function swapLocations() {
+    const temp = from;
+    setFrom(to);
+    setTo(temp);
   }
 
   function handleSearch() {
-    if (!from || !to || !date) {
-      alert("Please fill all fields");
+    if (!from.trim()) {
+      alert("Please select departure city");
       return;
     }
-    onSearch({ from, to, date });
+    if (!to.trim()) {
+      alert("Please select destination city");
+      return;
+    }
+    if (!date) {
+      alert("Please select travel date");
+      return;
+    }
+    if (from.toLowerCase() === to.toLowerCase()) {
+      alert("Departure and destination cities cannot be the same");
+      return;
+    }
+    
+    onSearch({ from: from.trim(), to: to.trim(), date });
   }
+
+  // Set minimum date to today
+  const today = new Date().toISOString().split('T')[0];
 
   return (
     <div className="searchBar-container">
@@ -57,11 +91,11 @@ export default function SearchBar({ onSearch }) {
           onChange={(e) => handleFromInput(e.target.value)}
         />
 
-        {suggestions.length > 0 && (
+        {activeField === "from" && fromSuggestions.length > 0 && (
           <div className="suggestion-box">
-            {suggestions.map((s, i) => (
+            {fromSuggestions.map((s, i) => (
               <p key={i} onClick={() => pickSuggestion(s, "from")}>
-                {s}
+                📍 {s}
               </p>
             ))}
           </div>
@@ -77,22 +111,28 @@ export default function SearchBar({ onSearch }) {
           onChange={(e) => handleToInput(e.target.value)}
         />
 
-        {suggestions.length > 0 && (
+        {activeField === "to" && toSuggestions.length > 0 && (
           <div className="suggestion-box">
-            {suggestions.map((s, i) => (
+            {toSuggestions.map((s, i) => (
               <p key={i} onClick={() => pickSuggestion(s, "to")}>
-                {s}
+                📍 {s}
               </p>
             ))}
           </div>
         )}
       </div>
 
+      {/* SWAP BUTTON */}
+      <button type="button" className="swap-btn" onClick={swapLocations} title="Swap cities">
+        ⇄
+      </button>
+
       {/* DATE */}
       <input
         type="date"
         className="date-input"
         value={date}
+        min={today}
         onChange={(e) => setDate(e.target.value)}
       />
 
