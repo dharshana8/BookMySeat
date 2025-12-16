@@ -490,20 +490,54 @@
   color: #666;
 }
 
-.cancel-btn {
-  background: #f44336;
-  color: white;
+.booking-actions {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  padding-top: 15px;
+  border-top: 1px solid #e9ecef;
+  flex-wrap: wrap;
+}
+
+.action-btn {
+  padding: 10px 16px;
   border: none;
-  padding: 8px 12px;
-  border-radius: 4px;
-  font-size: 12px;
+  border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s;
-  margin-right: 8px;
+  font-weight: 500;
+  font-size: 0.9rem;
+  transition: all 0.3s ease;
+  min-width: 120px;
+}
+
+.track-btn {
+  background: #3498db;
+  color: white;
+}
+
+.track-btn:hover {
+  background: #2980b9;
+  transform: translateY(-2px);
+}
+
+.download-btn {
+  background: #27ae60;
+  color: white;
+}
+
+.download-btn:hover {
+  background: #229954;
+  transform: translateY(-2px);
+}
+
+.cancel-btn {
+  background: #e74c3c;
+  color: white;
 }
 
 .cancel-btn:hover {
-  background: #d32f2f;
+  background: #c0392b;
+  transform: translateY(-2px);
 }
 
 /* Cancellation Info */

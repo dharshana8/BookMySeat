@@ -26,7 +26,27 @@ export default function AdminAddBus() {
   const [error, setError] = useState("");
 
   function handleChange(e) {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    
+    // Sanitize input based on field type
+    let sanitizedValue = value;
+    
+    if (name === 'fare' || name === 'totalSeats') {
+      // Only allow positive numbers
+      sanitizedValue = value.replace(/[^0-9]/g, '');
+      if (parseInt(sanitizedValue) > 10000) sanitizedValue = '10000'; // Max limit
+    } else if (name === 'busNumber') {
+      // Only allow alphanumeric characters
+      sanitizedValue = value.replace(/[^A-Za-z0-9]/g, '').substring(0, 15);
+    } else if (name === 'name' || name === 'operator' || name === 'from' || name === 'to') {
+      // Remove dangerous characters
+      sanitizedValue = value.replace(/[<>"'&]/g, '').substring(0, 100);
+    } else if (name === 'description') {
+      // Remove dangerous characters but allow more length
+      sanitizedValue = value.replace(/[<>"'&]/g, '').substring(0, 500);
+    }
+    
+    setForm({ ...form, [name]: sanitizedValue });
   }
 
   function handleAmenityChange(amenity) {
@@ -40,8 +60,29 @@ export default function AdminAddBus() {
     e.preventDefault();
     setError("");
     
+    // Comprehensive validation
     if (!form.name || !form.from || !form.to || !form.departure || !form.arrival || !form.fare || !form.totalSeats) {
       setError("Please fill all required fields.");
+      return;
+    }
+    
+    // Validate numeric fields
+    const fare = parseInt(form.fare);
+    const totalSeats = parseInt(form.totalSeats);
+    
+    if (isNaN(fare) || fare <= 0 || fare > 10000) {
+      setError("Fare must be a valid number between 1 and 10000.");
+      return;
+    }
+    
+    if (isNaN(totalSeats) || totalSeats <= 0 || totalSeats > 100) {
+      setError("Total seats must be a valid number between 1 and 100.");
+      return;
+    }
+    
+    // Validate string lengths
+    if (form.name.length < 3 || form.from.length < 2 || form.to.length < 2) {
+      setError("Bus name must be at least 3 characters, and locations at least 2 characters.");
       return;
     }
     

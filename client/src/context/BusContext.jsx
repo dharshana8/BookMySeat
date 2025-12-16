@@ -1,207 +1,247 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { INITIAL_BUSES } from "../data/buses"; // keep your original seed file
+import axios from 'axios';
+import { useAuth } from './AuthContext';
+import { INITIAL_BUSES } from '../data/buses';
 const BusContext = createContext();
 export const useBus = ()=> useContext(BusContext);
 
-const LS_BUSES = "bb_buses";
 const LS_BOOKINGS = "bb_bookings";
+const API = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 export function BusProvider({ children }){
-  // Force refresh - clear cache and use latest data
-  localStorage.removeItem(LS_BUSES);
   const [buses, setBuses] = useState(INITIAL_BUSES);
-  const [bookings, setBookings] = useState(()=> JSON.parse(localStorage.getItem(LS_BOOKINGS)) || []);
+  const [bookings, setBookings] = useState(()=> {
+    try {
+      const stored = localStorage.getItem(LS_BOOKINGS);
+      if (!stored) return [];
+      const parsed = JSON.parse(stored);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      localStorage.removeItem(LS_BOOKINGS);
+      return [];
+    }
+  });
+  const { user, token: authToken } = useAuth();
 
-  useEffect(()=> localStorage.setItem(LS_BUSES, JSON.stringify(buses)), [buses]);
   useEffect(()=> localStorage.setItem(LS_BOOKINGS, JSON.stringify(bookings)), [bookings]);
 
-  function addBus(bus){ 
-    const newBus = { 
-      ...bus, 
-      id: "BUS-"+Date.now(),
-      imageUrl: bus.imageUrl || "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=400&h=250&fit=crop",
-      description: bus.description || "Comfortable bus service with modern amenities for a pleasant journey."
-    };
-    setBuses(prev => [newBus, ...prev]);
-  }
-  function editBus(id, patch){ setBuses(prev => prev.map(b=>b.id===id?{...b,...patch}:b)) }
-  function deleteBus(id){ setBuses(prev => prev.filter(b=>b.id!==id)) }
-
-  function searchBuses({ from, to, date, filters={}, sortBy=null }){
-    console.log("Search called with:", { from, to, date, filters, sortBy });
-    console.log("All buses in storage:", buses.length);
-    
-    const f = from?.trim().toLowerCase();
-    const t = to?.trim().toLowerCase();
-    
-    // Use all buses for search, not just filtered ones
-    let res = buses.filter(b => {
-      const fromMatch = !f || b.from.toLowerCase().includes(f);
-      const toMatch = !t || b.to.toLowerCase().includes(t);
-      console.log(`Bus ${b.name}: from=${b.from} (match: ${fromMatch}), to=${b.to} (match: ${toMatch})`);
-      return fromMatch && toMatch;
-    });
-    
-    console.log("After location filter:", res.length);
-    
-    if(date){
-      const q = new Date(date).toISOString().slice(0,10);
-      res = res.filter(b => {
-        const busDate = new Date(b.departure).toISOString().slice(0,10);
-        const dateMatch = busDate === q;
-        console.log(`Bus ${b.name}: date=${busDate}, search=${q}, match=${dateMatch}`);
-        return dateMatch;
-      });
-      console.log("After date filter:", res.length);
+  useEffect(()=>{
+    async function load(){
+      try{
+        const res = await axios.get(`${API}/api/buses`);
+        // Combine server buses with default buses
+        setBuses([...INITIAL_BUSES, ...res.data]);
+      }catch(err){ 
+        console.error('Load buses failed', err);
+        // If server fails, use default buses
+        setBuses(INITIAL_BUSES);
+      }
     }
-    
-    // Apply filters
-    if(filters.type) res = res.filter(b => b.type === filters.type);
-    if(filters.minFare) res = res.filter(b => b.fare >= parseInt(filters.minFare));
-    if(filters.maxFare) res = res.filter(b => b.fare <= parseInt(filters.maxFare));
-    
-    // Departure time filter
-    if(filters.departureTime) {
-      res = res.filter(b => {
-        const hour = new Date(b.departure).getHours();
-        switch(filters.departureTime) {
-          case 'morning': return hour >= 6 && hour < 12;
-          case 'afternoon': return hour >= 12 && hour < 18;
-          case 'evening': return hour >= 18 && hour < 24;
-          case 'night': return hour >= 0 && hour < 6;
-          default: return true;
+    load();
+  },[]);
+
+  useEffect(()=>{
+    // When admin logs in, load all bookings for admin view
+    async function loadAdmin(){
+      try{
+        if(user?.role === 'admin'){
+          const res = await axios.get(`${API}/api/buses/admin/bookings`, { headers: { Authorization: `Bearer ${authToken}` } });
+          setBookings(res.data);
         }
+      }catch(err){ console.error('Load admin bookings failed', err); }
+    }
+    loadAdmin();
+  }, [user]);
+
+  async function addBus(bus){ 
+    try{
+      const token = authToken;
+      const res = await axios.post(`${API}/api/buses`, bus, { headers: { Authorization: `Bearer ${token}` } });
+      setBuses(prev => [res.data, ...prev]);
+    }catch(err){ throw err }
+  }
+  async function editBus(id, patch){
+    const token = authToken;
+    const res = await axios.put(`${API}/api/buses/${id}`, patch, { headers: { Authorization: `Bearer ${token}` } });
+    setBuses(prev => prev.map(b=>b.id===id?res.data:b));
+  }
+  async function deleteBus(id){
+    const token = authToken;
+    await axios.delete(`${API}/api/buses/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+    setBuses(prev => prev.filter(b=>b.id!==id));
+  }
+
+  async function searchBuses({ from, to, date, filters={}, sortBy=null }){
+    // Sanitize inputs
+    const sanitizeString = (str) => {
+      if (typeof str !== 'string') return '';
+      return str.replace(/[<>"'&]/g, '').trim().substring(0, 100);
+    };
+    
+    from = sanitizeString(from);
+    to = sanitizeString(to);
+    
+    // First search in default buses
+    let defaultResults = INITIAL_BUSES.filter(bus => {
+      let matches = true;
+      
+      if(from && !bus.from.toLowerCase().includes(from.toLowerCase())) matches = false;
+      if(to && !bus.to.toLowerCase().includes(to.toLowerCase())) matches = false;
+      if(date) {
+        const searchDate = new Date(date).toDateString();
+        const busDate = new Date(bus.departure).toDateString();
+        if(searchDate !== busDate) matches = false;
+      }
+      if(filters.type && bus.type !== filters.type) matches = false;
+      if(filters.minFare && bus.fare < filters.minFare) matches = false;
+      if(filters.maxFare && bus.fare > filters.maxFare) matches = false;
+      
+      return matches;
+    });
+
+    // Then search server buses
+    let serverResults = [];
+    try{
+      const params = {};
+      if(from) params.from = from;
+      if(to) params.to = to;
+      if(date) params.date = date;
+      if(filters.type) params.type = filters.type;
+      if(filters.minFare) params.minFare = filters.minFare;
+      if(filters.maxFare) params.maxFare = filters.maxFare;
+      
+      const res = await axios.get(`${API}/api/buses`, { params });
+      serverResults = res.data;
+    }catch(err){ 
+      console.error('Server search failed, using default buses only', err); 
+    }
+
+    // Combine results and remove duplicates
+    let allResults = [...defaultResults, ...serverResults];
+    const uniqueResults = allResults.filter((bus, index, self) => 
+      index === self.findIndex(b => b.id === bus.id)
+    );
+
+    // Apply sorting
+    if(sortBy === "price_asc") uniqueResults.sort((a,b)=>a.fare-b.fare);
+    if(sortBy === "price_desc") uniqueResults.sort((a,b)=>b.fare-a.fare);
+    if(sortBy === "departure_asc") uniqueResults.sort((a,b)=>new Date(a.departure)-new Date(b.departure));
+    if(sortBy === "departure_desc") uniqueResults.sort((a,b)=>new Date(b.departure)-new Date(a.departure));
+    if(sortBy === "rating_desc") uniqueResults.sort((a,b)=>b.rating-a.rating);
+    if(sortBy === "duration_asc") {
+      uniqueResults.sort((a,b)=> {
+        const durationA = new Date(a.arrival) - new Date(a.departure);
+        const durationB = new Date(b.arrival) - new Date(b.departure);
+        return durationA - durationB;
       });
     }
-    
-    // Sort results
-    if(sortBy === "price_asc") res.sort((a,b)=>a.fare-b.fare);
-    if(sortBy === "price_desc") res.sort((a,b)=>b.fare-a.fare);
-    if(sortBy === "departure_asc") res.sort((a,b)=>new Date(a.departure)-new Date(b.departure));
-    if(sortBy === "rating_desc") res.sort((a,b)=>b.rating-a.rating);
-    
-    console.log("Final search results:", res.length);
-    return res;
+
+    return uniqueResults;
   }
 
-  function createBooking({ busId, seats, user, totalAmount, discount = 0 }){
-    const bus = buses.find(b => b.id === busId);
-    const booking = { 
-      id: "BK-" + Date.now(), 
-      busId, 
-      seats, 
-      user, 
-      busDetails: {
-        name: bus.name,
-        from: bus.from,
-        to: bus.to,
-        departure: bus.departure,
-        arrival: bus.arrival,
-        operator: bus.operator,
-        busNumber: bus.busNumber
-      },
-      payment: {
-        totalAmount,
-        discount,
-        finalAmount: totalAmount - discount,
-        method: "Online",
-        status: "Completed"
-      },
-      status: "Confirmed",
-      createdAt: new Date().toISOString(),
-      notifications: []
-    };
-    setBookings(prev => [booking, ...prev]);
-    // reduce available seats and add to booked seats
-    setBuses(prev => prev.map(b => b.id===busId ? {
-      ...b, 
-      availableSeats: Math.max(0, b.availableSeats - seats.length),
-      bookedSeats: [...b.bookedSeats, ...seats]
-    } : b));
-    return booking;
+  async function createBooking({ busId, seats, totalAmount, discount = 0 }){
+    try{
+      const token = authToken;
+      if(!token) throw new Error('Not authenticated');
+      const payment = { totalAmount, discount, finalAmount: totalAmount - discount, method: 'Online', status: 'Completed' };
+      const res = await axios.post(`${API}/api/buses/${busId}/book`, { seats, payment }, { headers: { Authorization: `Bearer ${token}` } });
+      setBookings(prev => [res.data, ...prev]);
+      // update local buses copy
+      setBuses(prev => prev.map(b => b.id === res.data.bus.id ? res.data.bus : b));
+      return res.data;
+    }catch(err){ throw err }
   }
 
-  function getUserBookings(userId) {
-    return bookings.filter(b => b.user.id === userId);
+  async function getUserBookings(){
+    try{
+      const token = authToken;
+      if(!token) return [];
+      const res = await axios.get(`${API}/api/buses/me/bookings`, { headers: { Authorization: `Bearer ${token}` } });
+      setBookings(res.data);
+      return res.data;
+    }catch(err){ console.error(err); return [] }
+  }
+
+  async function getAllBookings(){
+    try{
+      const token = authToken;
+      if(!token || user?.role !== 'admin') return [];
+      const res = await axios.get(`${API}/api/buses/admin/bookings`, { headers: { Authorization: `Bearer ${token}` } });
+      return res.data;
+    }catch(err){ 
+      console.error('getAllBookings failed', err); 
+      return [];
+    }
+  }
+
+  async function cancelBooking(bookingId){
+    try{
+      const token = authToken;
+      if(!token) throw new Error('Not authenticated');
+      const res = await axios.post(`${API}/api/buses/bookings/${bookingId}/cancel`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      // Refresh bookings
+      await getUserBookings();
+      return res.data;
+    }catch(err){ throw err }
   }
 
   function addNotification(bookingId, message) {
     setBookings(prev => prev.map(b => 
-      b.id === bookingId 
-        ? { ...b, notifications: [...b.notifications, { message, time: new Date().toISOString() }] }
+      b._id === bookingId 
+        ? { ...b, notifications: [...(b.notifications||[]), { message, time: new Date().toISOString() }] }
         : b
     ));
-  }
-
-  function cancelBooking(bookingId) {
-    const booking = bookings.find(b => b.id === bookingId);
-    if (!booking) return null;
-
-    const travelDate = new Date(booking.busDetails.departure);
-    const today = new Date();
-    const timeDiff = travelDate.getTime() - today.getTime();
-    const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24));
-    
-    let refundPercentage;
-    if (daysDiff > 0) {
-      refundPercentage = 75; // Before travel day
-    } else if (daysDiff === 0) {
-      refundPercentage = 45; // On travel day
-    } else {
-      refundPercentage = 0; // After travel day
-    }
-    
-    const refundAmount = Math.round((booking.payment.finalAmount * refundPercentage) / 100);
-    
-    // Update booking status
-    setBookings(prev => prev.map(b => 
-      b.id === bookingId 
-        ? { 
-            ...b, 
-            status: "Cancelled",
-            cancellation: {
-              cancelledAt: new Date().toISOString(),
-              refundPercentage,
-              refundAmount,
-              reason: "Customer cancellation"
-            }
-          }
-        : b
-    ));
-    
-    // Free up the seats
-    setBuses(prev => prev.map(b => 
-      b.id === booking.busId 
-        ? {
-            ...b,
-            availableSeats: b.availableSeats + booking.seats.length,
-            bookedSeats: b.bookedSeats.filter(seat => !booking.seats.includes(seat))
-          }
-        : b
-    ));
-    
-    return { refundAmount, refundPercentage };
   }
 
   function clearBookingHistory() {
-    setBookings([]);
-    localStorage.removeItem(LS_BOOKINGS);
+    // If admin, clear server-side bookings and buses as well
+    (async () => {
+      try {
+        if (user?.role === 'admin' && authToken) {
+          await clearAllSystemData();
+          return;
+        }
+      } catch (err) {
+        console.error('Failed to clear system data:', err);
+      }
+      setBookings([]);
+      localStorage.removeItem(LS_BOOKINGS);
+    })();
+  }
+
+  async function clearAllSystemData() {
+    try{
+      const token = authToken;
+      if(!token) throw new Error('Not authenticated');
+      const res = await axios.delete(`${API}/api/buses/all`, { headers: { Authorization: `Bearer ${token}` } });
+      // clear local state
+      setBuses([]);
+      setBookings([]);
+      localStorage.removeItem(LS_BOOKINGS);
+      return res.data;
+    }catch(err){ console.error('clearAllSystemData failed', err); throw err }
   }
 
   function refreshBusData() {
-    localStorage.removeItem(LS_BUSES);
-    setBuses(INITIAL_BUSES);
+    async function load(){
+      try{ const res = await axios.get(`${API}/api/buses`); setBuses(res.data) }catch(e){console.error(e)}
+    }
+    load();
   }
 
   // Get available buses (future departures only) for display
   const getAvailableBuses = () => {
     const now = new Date();
-    return buses.filter(b => new Date(b.departure) > now);
+    const allBuses = [...INITIAL_BUSES, ...buses];
+    const uniqueBuses = allBuses.filter((bus, index, self) => 
+      index === self.findIndex(b => b.id === bus.id)
+    );
+    return uniqueBuses.filter(b => new Date(b.departure) > now);
   };
 
   return <BusContext.Provider value={{ 
     buses: getAvailableBuses(), 
-    allBuses: buses, // Keep all buses for admin and search
+    allBuses: [...INITIAL_BUSES, ...buses], 
     bookings, 
     addBus, 
     editBus, 
@@ -209,9 +249,11 @@ export function BusProvider({ children }){
     searchBuses, 
     createBooking, 
     getUserBookings,
-    addNotification,
+    getAllBookings,
     cancelBooking,
+    addNotification,
     clearBookingHistory,
+    clearAllSystemData,
     refreshBusData 
   }}>{children}</BusContext.Provider>;
 }

@@ -83,6 +83,17 @@
   margin-top: 4px;
 }
 
+/* Success Message */
+.signup-success {
+  color: #2e7d32;
+  background: #f1f8e9;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #c8e6c9;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
 /* Button */
 .signup-btn {
   background: var(--red);
@@ -95,6 +106,18 @@
   cursor: pointer;
   margin-top: 6px;
   box-shadow: 0 6px 18px rgba(211, 47, 47, 0.18);
+  transition: all 0.2s;
+}
+
+.signup-btn:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.signup-btn:hover:not(:disabled) {
+  background: #b71c1c;
+  transform: translateY(-1px);
 }
 
 /* Bottom Text */

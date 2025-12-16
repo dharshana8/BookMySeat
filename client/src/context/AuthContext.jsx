@@ -1,77 +1,65 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import axios from 'axios';
 const AuthContext = createContext();
 export const useAuth = ()=> useContext(AuthContext);
 
 const LS_KEY = "bb_auth_user";
-const LS_USERS = "bb_users";
+
+const API = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 export function AuthProvider({ children }){
-  const [user, setUser] = useState(()=> {
-    try { return JSON.parse(localStorage.getItem(LS_KEY)) || null } catch { return null }
+  const [auth, setAuth] = useState(()=> {
+    try { 
+      const stored = localStorage.getItem(LS_KEY);
+      if (!stored) return null;
+      const parsed = JSON.parse(stored);
+      // Validate structure
+      if (parsed && typeof parsed === 'object' && parsed.user && parsed.token) {
+        return parsed;
+      }
+      return null;
+    } catch { 
+      localStorage.removeItem(LS_KEY);
+      return null;
+    }
   });
 
-  useEffect(() => { localStorage.setItem(LS_KEY, JSON.stringify(user)) }, [user]);
+  useEffect(() => { localStorage.setItem(LS_KEY, JSON.stringify(auth)) }, [auth]);
 
-  useEffect(()=> {
-    // Ensure admin and demo user accounts exist
-    const users = JSON.parse(localStorage.getItem(LS_USERS) || "[]");
-    const adminExists = users.find(u => u.email === "admin@bookmyseat.com" && u.role === "admin");
-    const demoUserExists = users.find(u => u.email === "user@demo.com" && u.role === "user");
+  async function signup({ name, email, password }){
+    // Input validation
+    if (!name || !email || !password) throw new Error('All fields are required');
+    if (typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string') {
+      throw new Error('Invalid input types');
+    }
+    if (password.length < 6) throw new Error('Password must be at least 6 characters');
     
-    let updatedUsers = [...users];
-    
-    if (!adminExists) {
-      // Remove any existing admin accounts with different credentials
-      updatedUsers = updatedUsers.filter(u => u.role !== "admin");
-      // Add fresh admin account
-      const adminUser = { id:999, name:"System Admin", email:"admin@bookmyseat.com", password:"admin123", role:"admin" };
-      updatedUsers.push(adminUser);
+    const res = await axios.post(`${API}/api/auth/signup`, { name, email, password });
+    localStorage.setItem(LS_KEY, JSON.stringify({ user: res.data.user, token: res.data.token }));
+    setAuth({ user: res.data.user, token: res.data.token });
+  }
+
+  async function login({ email, password }){
+    // Input validation
+    if (!email || !password) throw new Error('Email and password are required');
+    if (typeof email !== 'string' || typeof password !== 'string') {
+      throw new Error('Invalid input types');
     }
     
-    if (!demoUserExists) {
-      // Add demo user account
-      const demoUser = { id:998, name:"Demo User", email:"user@demo.com", password:"user123", role:"user" };
-      updatedUsers.push(demoUser);
-    }
-    
-    localStorage.setItem(LS_USERS, JSON.stringify(updatedUsers));
-    console.log("Accounts ready:");
-    console.log("Admin: admin@bookmyseat.com / admin123");
-    console.log("Demo User: user@demo.com / user123");
-  }, []);
-
-  function signup({ name, email, password }){
-    const users = JSON.parse(localStorage.getItem(LS_USERS) || "[]");
-    const cleanEmail = email.trim().toLowerCase();
-    if(users.find(u=>u.email.toLowerCase()===cleanEmail)) throw new Error("Email exists");
-    const newU = { id:Date.now(), name, email: cleanEmail, password, role:"user" };
-    users.push(newU);
-    localStorage.setItem(LS_USERS, JSON.stringify(users));
-    setUser({ id:newU.id, name:newU.name, email:newU.email, role:newU.role });
+    const res = await axios.post(`${API}/api/auth/login`, { email, password });
+    localStorage.setItem(LS_KEY, JSON.stringify({ user: res.data.user, token: res.data.token }));
+    setAuth({ user: res.data.user, token: res.data.token });
   }
 
-  function login({ email, password }){
-    const users = JSON.parse(localStorage.getItem(LS_USERS) || "[]");
-    console.log("All users in storage:", users);
-    console.log("Login attempt - Email:", email, "Password:", password);
-    const cleanEmail = email.trim().toLowerCase();
-    const found = users.find(u => u.email.toLowerCase() === cleanEmail && u.password === password);
-    console.log("Found user:", found);
-    if(!found) throw new Error("Invalid credentials");
-    setUser({ id:found.id, name:found.name, email:found.email, role:found.role });
+  function logout(){
+    localStorage.removeItem(LS_KEY);
+    setAuth(null);
   }
 
-  function logout(){ setUser(null) }
-
-  function updateProfile(patch){
-    // patch e.g. { name, email, password }
-    const users = JSON.parse(localStorage.getItem(LS_USERS) || "[]");
-    const me = users.find(u=>u.id === user.id);
-    if(!me) return;
-    Object.assign(me, patch);
-    localStorage.setItem(LS_USERS, JSON.stringify(users));
-    setUser(prev => ({ ...prev, ...patch }));
+  async function updateProfile(patch){
+    // not implemented server-side yet - optimistic local update
+    setAuth(prev => ({ ...prev, user: { ...prev.user, ...patch } }));
   }
 
-  return <AuthContext.Provider value={{ user, signup, login, logout, updateProfile }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user: auth?.user || null, token: auth?.token || null, signup, login, logout, updateProfile }}>{children}</AuthContext.Provider>;
 }

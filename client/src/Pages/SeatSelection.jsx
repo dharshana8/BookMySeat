@@ -7,7 +7,7 @@ import "./css/SeatSelection.css";
 export default function SeatSelection() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { buses, createBooking } = useBus();
+  const { buses, allBuses, createBooking } = useBus();
   const { user } = useAuth();
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [couponCode, setCouponCode] = useState("");
@@ -16,11 +16,13 @@ export default function SeatSelection() {
   const [currentBooking, setCurrentBooking] = useState(null);
   const [couponMessage, setCouponMessage] = useState("");
   const [couponStatus, setCouponStatus] = useState("");
+  const [loadingBooking, setLoadingBooking] = useState(false);
 
-  const bus = buses.find(b => b.id === id);
+  // Try to find the bus in allBuses (includes past departures) first; fallback to available `buses`
+  const bus = (allBuses || []).find(b => b.id === id) || (buses || []).find(b => b.id === id);
 
   if (!bus) {
-    return <div>Bus not found</div>;
+    return <div>Bus not found — the selected bus may no longer be available. Please go back to search and try a different date.</div>;
   }
 
   if (!user) {
@@ -75,6 +77,12 @@ export default function SeatSelection() {
   };
 
   const handleSeatClick = (seatNumber) => {
+    // Validate seat number format
+    if (typeof seatNumber !== 'string' || !/^\d+[A-Z]$/.test(seatNumber)) {
+      console.error('Invalid seat number format:', seatNumber);
+      return;
+    }
+    
     if (bus.bookedSeats.includes(seatNumber)) return;
     
     if (selectedSeats.includes(seatNumber)) {
@@ -89,6 +97,14 @@ export default function SeatSelection() {
   };
 
   const applyCoupon = () => {
+    // Validate coupon code input
+    if (typeof couponCode !== 'string' || couponCode.length > 20 || !/^[A-Z0-9]+$/i.test(couponCode)) {
+      setCouponMessage("Invalid coupon code format");
+      setCouponStatus("error");
+      setTimeout(() => setCouponMessage(""), 3000);
+      return;
+    }
+    
     const coupons = {
       "FIRST10": { discount: 10, type: "percentage", minAmount: 200 },
       "SAVE50": { discount: 50, type: "fixed", minAmount: 300 },
@@ -123,192 +139,89 @@ export default function SeatSelection() {
     setTimeout(() => setCouponMessage(""), 3000);
   };
 
-  const generatePDF = (booking) => {
-    // Create a simple HTML-based PDF content
-    const pdfContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <style>
-          body { 
-            font-family: Arial, sans-serif; 
-            margin: 0; 
-            padding: 20px;
-            max-width: 600px;
-            margin: 0 auto;
-            text-align: center;
-          }
-          .header { 
-            text-align: center; 
-            color: #d32f2f; 
-            margin-bottom: 30px; 
-            border-bottom: 2px solid #d32f2f;
-            padding-bottom: 20px;
-          }
-          .section { 
-            margin-bottom: 25px; 
-            text-align: center;
-            background: #f9f9f9;
-            padding: 15px;
-            border-radius: 8px;
-          }
-          .section h3 {
-            color: #d32f2f;
-            margin-bottom: 15px;
-            text-align: center;
-          }
-          .detail-row {
-            display: flex;
-            justify-content: space-between;
-            margin: 8px 0;
-            padding: 5px 0;
-          }
-          .label { 
-            font-weight: bold; 
-            color: #333; 
-            text-align: left;
-          }
-          .value { 
-            color: #666; 
-            text-align: right;
-          }
-          .divider { 
-            border-bottom: 1px solid #ddd; 
-            margin: 20px 0; 
-          }
-          .footer { 
-            text-align: center; 
-            margin-top: 30px; 
-            color: #666; 
-            font-size: 12px;
-            border-top: 1px solid #ddd;
-            padding-top: 20px;
-          }
-          .booking-id {
-            background: #d32f2f;
-            color: white;
-            padding: 10px 20px;
-            border-radius: 20px;
-            display: inline-block;
-            margin: 10px 0;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <h1>🚌 BookMySeat</h1>
-          <h2>BOOKING CONFIRMATION</h2>
-          <div class="booking-id">Booking ID: ${booking.id}</div>
-        </div>
-        
-        <div class="section">
-          <h3>PASSENGER DETAILS</h3>
-          <div class="detail-row">
-            <span class="label">Name:</span>
-            <span class="value">${booking.user.name}</span>
-          </div>
-          <div class="detail-row">
-            <span class="label">Email:</span>
-            <span class="value">${booking.user.email}</span>
-          </div>
-        </div>
-        
-        <div class="section">
-          <h3>TRAVEL DETAILS</h3>
-          <div class="detail-row">
-            <span class="label">Route:</span>
-            <span class="value">${booking.busDetails.from} → ${booking.busDetails.to}</span>
-          </div>
-          <div class="detail-row">
-            <span class="label">Date:</span>
-            <span class="value">${new Date(booking.busDetails.departure).toLocaleDateString()}</span>
-          </div>
-          <div class="detail-row">
-            <span class="label">Departure:</span>
-            <span class="value">${new Date(booking.busDetails.departure).toLocaleTimeString()}</span>
-          </div>
-          <div class="detail-row">
-            <span class="label">Arrival:</span>
-            <span class="value">${new Date(booking.busDetails.arrival).toLocaleTimeString()}</span>
-          </div>
-        </div>
-        
-        <div class="section">
-          <h3>BUS DETAILS</h3>
-          <div class="detail-row">
-            <span class="label">Bus Name:</span>
-            <span class="value">${booking.busDetails.name}</span>
-          </div>
-          <div class="detail-row">
-            <span class="label">Operator:</span>
-            <span class="value">${booking.busDetails.operator}</span>
-          </div>
-          <div class="detail-row">
-            <span class="label">Bus Number:</span>
-            <span class="value">${booking.busDetails.busNumber}</span>
-          </div>
-          <div class="detail-row">
-            <span class="label">Seats:</span>
-            <span class="value">${booking.seats.join(", ")}</span>
-          </div>
-        </div>
-        
-        <div class="section">
-          <h3>PAYMENT DETAILS</h3>
-          <div class="detail-row">
-            <span class="label">Total Amount:</span>
-            <span class="value">₹${booking.payment.totalAmount}</span>
-          </div>
-          <div class="detail-row">
-            <span class="label">Discount:</span>
-            <span class="value">₹${booking.payment.discount}</span>
-          </div>
-          <div class="detail-row">
-            <span class="label">Final Amount:</span>
-            <span class="value">₹${booking.payment.finalAmount}</span>
-          </div>
-          <div class="detail-row">
-            <span class="label">Payment Status:</span>
-            <span class="value">${booking.payment.status}</span>
-          </div>
-        </div>
-        
-        <div class="footer">
-          <p><strong>Booked on:</strong> ${new Date(booking.createdAt).toLocaleString()}</p>
-          <p>Thank you for choosing BookMySeat!</p>
-          <p>For support: support@bookmyseat.com</p>
-        </div>
-      </body>
-      </html>
-    `;
-    
-    const blob = new Blob([pdfContent], { type: 'text/html' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `BookMySeat_Ticket_${booking.id}.html`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.URL.revokeObjectURL(url);
+  const generatePDF = async (booking) => {
+    try {
+      // Use a dynamic expression so Vite's import analysis won't try to resolve when jspdf is not installed
+      const moduleName = 'jspdf';
+      const { jsPDF } = await import(/* @vite-ignore */ moduleName);
+      const doc = new jsPDF();
+      const lines = [];
+      lines.push('BookMySeat - Booking Confirmation');
+      lines.push('Booking ID: ' + booking.id);
+      lines.push('');
+      lines.push('Passenger: ' + (booking.user?.name || 'N/A'));
+      lines.push('Email: ' + (booking.user?.email || 'N/A'));
+      const busInfo = booking.bus || booking.busDetails || bus;
+      lines.push('Route: ' + (busInfo?.from || 'N/A') + ' → ' + (busInfo?.to || 'N/A'));
+      lines.push('Date: ' + new Date(busInfo?.departure || booking.createdAt || Date.now()).toLocaleString());
+      lines.push('Seats: ' + booking.seats.join(', '));
+      lines.push('Total Amount: ₹' + booking.payment.totalAmount);
+      lines.push('Discount: ₹' + booking.payment.discount);
+      lines.push('Final Amount: ₹' + booking.payment.finalAmount);
+
+      doc.setFontSize(14);
+      let y = 20;
+      lines.forEach(line => {
+        doc.text(line, 15, y);
+        y += 10;
+      });
+      doc.save(`BookMySeat_Ticket_${booking.id}.pdf`);
+    } catch (e) {
+      console.warn('generatePDF: jsPDF import failed:', e?.message || e);
+      // If jsPDF failed to resolve (dev-time import error), instruct the developer
+      if ((e && String(e).includes('Failed to resolve import "jspdf"')) || (e && e.code === 'ERR_MODULE_NOT_FOUND')) {
+        alert('PDF generator not installed. Run `cd client && npm install jspdf` and restart the dev server. Falling back to HTML download.');
+      }
+
+      // Fallback to HTML download if jspdf is not available
+      const escapeHtml = (text) => {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      };
+      const pdfContent = `<!DOCTYPE html><html><body><h2>Booking ${escapeHtml(String(booking.id))}</h2><p>Seats: ${escapeHtml(booking.seats.join(', '))}</p><p>Route: ${escapeHtml(booking.busDetails.from)} → ${escapeHtml(booking.busDetails.to)}</p><p>Amount: ₹${escapeHtml(String(booking.payment.finalAmount))}</p></body></html>`;
+      const blob = new Blob([pdfContent], { type: 'text/html' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BookMySeat_Ticket_${booking.id}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    }
   };
 
-  const handleBooking = () => {
+  const handleBooking = async () => {
     if (selectedSeats.length === 0) {
       alert("Please select at least one seat");
       return;
     }
-    
-    const booking = createBooking({
-      busId: bus.id,
-      seats: selectedSeats,
-      user: user,
-      totalAmount: totalAmount,
-      discount: discount
-    });
-    
-    setCurrentBooking(booking);
-    setShowBookingSuccess(true);
+
+    if (!user) {
+      alert("Please login to book tickets");
+      navigate('/login');
+      return;
+    }
+
+    setLoadingBooking(true);
+    try{
+      const booking = await createBooking({
+        busId: bus.id,
+        seats: selectedSeats,
+        totalAmount: totalAmount,
+        discount: discount
+      });
+      setCurrentBooking(booking);
+      setShowBookingSuccess(true);
+    }catch(err){
+      console.error('booking failed client:', err);
+      const serverMsg = err?.response?.data?.message;
+      const serverErr = err?.response?.data?.error;
+      alert(`${serverMsg || err.message || 'Booking failed'}${serverErr ? `: ${serverErr}` : ''}`);
+    }finally{
+      setLoadingBooking(false);
+    }
   };
 
   const handleDownloadTicket = () => {

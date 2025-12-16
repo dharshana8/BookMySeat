@@ -1,11 +1,14 @@
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import MessagePopup from "../Components/MessagePopup";
 import "./css/Login.css";
 
 export default function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
+  const [popup, setPopup] = useState({ show: false, message: "", type: "" });
+  const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -13,20 +16,31 @@ export default function Login() {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     setError("");
     if (!form.email || !form.password) {
       setError("Please fill both fields.");
       return;
     }
+    
+    setLoading(true);
     try {
-      login(form);
-      console.log("Login successful, navigating to dashboard");
-      navigate("/dashboard");
+      const result = await login(form);
+      setPopup({ show: true, message: "Login successful!", type: "success" });
+      
+      setTimeout(() => {
+        if (result?.role === "admin") {
+          navigate("/admin");
+        } else {
+          navigate("/account");
+        }
+      }, 1500);
     } catch (err) {
-      console.error("Login error:", err);
-      setError(err.message);
+      console.error("Login error:", err?.response?.data || err.message || err);
+      setPopup({ show: true, message: err?.response?.data?.message || err.message || 'Invalid credentials', type: "error" });
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -58,7 +72,9 @@ export default function Login() {
 
             {error && <div className="login-error">{error}</div>}
 
-            <button className="login-btn" type="submit">Login</button>
+            <button className="login-btn" type="submit" disabled={loading}>
+              {loading ? "Signing In..." : "Login"}
+            </button>
           </form>
 
           <div className="login-foot">
@@ -85,6 +101,14 @@ export default function Login() {
           <div className="bus-caption">Fast • Safe • Reliable</div>
         </div>
       </div>
+      
+      {popup.show && (
+        <MessagePopup 
+          message={popup.message} 
+          type={popup.type} 
+          onClose={() => setPopup({ show: false, message: "", type: "" })} 
+        />
+      )}
     </div>
   );
 }

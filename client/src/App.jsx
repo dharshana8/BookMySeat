@@ -12,6 +12,8 @@ import MyAccount from "./Pages/MyAccount.jsx";
 import AdminDashBoard from "./Pages/AdminDashBoard.jsx";
 import AdminAddBus from "./Pages/AdminAddBus.jsx";
 import AdminEditBus from "./Pages/AdminEditBus.jsx";
+import AdminBookings from "./Pages/AdminBookings.jsx";
+import ProtectedRoute from "./Components/ProtectedRoute.jsx";
 
 export default function App() {
   return (
@@ -19,26 +21,27 @@ export default function App() {
       <BusProvider>
         <TodoProvider>
           <BrowserRouter>
-          <Header />
+            <Header />
 
-          <Routes>
-            {/* Public Routes */}
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Auth />} />
-            <Route path="/search" element={<SearchResults />} />
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/" element={<Home />} />
+              <Route path="/login" element={<Auth />} />
+              <Route path="/search" element={<SearchResults />} />
 
-            {/* Seat Selection */}
-            <Route path="/bus/:id/seats" element={<SeatSelection />} />
+              {/* Seat Selection (protected) */}
+              <Route path="/bus/:id/seats" element={<ProtectedRoute><SeatSelection /></ProtectedRoute>} />
 
-            {/* User Account */}
-            <Route path="/my-account" element={<MyAccount />} />
+              {/* User Account (protected) */}
+              <Route path="/my-account" element={<ProtectedRoute><MyAccount /></ProtectedRoute>} />
 
-            {/* Admin Pages */}
-            <Route path="/admin" element={<AdminDashBoard />} />
-            <Route path="/admin/add" element={<AdminAddBus />} />
-            <Route path="/admin/edit/:id" element={<AdminEditBus />} />
-            <Route path="/admin/manage" element={<AdminAddBus />} />
-          </Routes>
+              {/* Admin Pages (protected; components check for admin role) */}
+              <Route path="/admin" element={<ProtectedRoute><AdminDashBoard /></ProtectedRoute>} />
+              <Route path="/admin/add" element={<ProtectedRoute><AdminAddBus /></ProtectedRoute>} />
+              <Route path="/admin/edit/:id" element={<ProtectedRoute><AdminEditBus /></ProtectedRoute>} />
+              <Route path="/admin/manage" element={<ProtectedRoute><AdminAddBus /></ProtectedRoute>} />
+              <Route path="/admin/bookings" element={<ProtectedRoute><AdminBookings /></ProtectedRoute>} />
+            </Routes>
           </BrowserRouter>
         </TodoProvider>
       </BusProvider>

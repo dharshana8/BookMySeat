@@ -76,52 +76,46 @@ export default function MyAccount() {
   });
   const [language, setLanguage] = useState("English");
 
-  const downloadTicket = (booking) => {
-    const content = `
-      BOOKING CONFIRMATION
-      
-      Booking ID: ${booking.id}
-      
-      PASSENGER DETAILS:
-      Name: ${booking.user.name}
-      Email: ${booking.user.email}
-      
-      TRAVEL DETAILS:
-      From: ${booking.busDetails.from}
-      To: ${booking.busDetails.to}
-      Date: ${new Date(booking.busDetails.departure).toLocaleDateString()}
-      Departure: ${new Date(booking.busDetails.departure).toLocaleTimeString()}
-      Arrival: ${new Date(booking.busDetails.arrival).toLocaleTimeString()}
-      
-      BUS DETAILS:
-      Bus: ${booking.busDetails.name}
-      Operator: ${booking.busDetails.operator}
-      Bus Number: ${booking.busDetails.busNumber}
-      
-      SEAT DETAILS:
-      Seats: ${booking.seats.join(", ")}
-      
-      PAYMENT DETAILS:
-      Total Amount: ₹${booking.payment.totalAmount}
-      Discount: ₹${booking.payment.discount}
-      Final Amount: ₹${booking.payment.finalAmount}
-      Payment Status: ${booking.payment.status}
-      
-      Booked on: ${new Date(booking.createdAt).toLocaleString()}
-      
-      Thank you for choosing BookMySeat!
-      For support: support@bookmyseat.com
-    `;
-    
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `BookMySeat_Ticket_${booking.id}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.URL.revokeObjectURL(url);
+  const downloadTicket = async (booking) => {
+    try {
+      const moduleName = 'jspdf';
+      const { jsPDF } = await import(/* @vite-ignore */ moduleName);
+      const doc = new jsPDF();
+      const busInfo = booking.busDetails || booking.bus || {};
+      const lines = [
+        'BookMySeat - Booking Confirmation',
+        `Booking ID: ${booking.id}`,
+        '',
+        `Passenger: ${booking.user?.name || 'N/A'}`,
+        `Email: ${booking.user?.email || 'N/A'}`,
+        `Route: ${busInfo.from || 'N/A'} → ${busInfo.to || 'N/A'}`,
+        `Date: ${new Date(busInfo.departure || booking.createdAt || Date.now()).toLocaleString()}`,
+        `Seats: ${booking.seats.join(', ')}`,
+        `Total: ₹${booking.payment?.totalAmount || 0}`,
+        `Discount: ₹${booking.payment?.discount || 0}`,
+        `Final: ₹${booking.payment?.finalAmount || 0}`
+      ];
+      doc.setFontSize(12);
+      let y = 20;
+      lines.forEach(line => {
+        doc.text(line, 15, y);
+        y += 8;
+      });
+      doc.save(`BookMySeat_Ticket_${booking.id}.pdf`);
+    } catch (e) {
+      console.warn('downloadTicket fallback:', e?.message || e);
+      // Fallback to text download
+      const content = `BOOKING CONFIRMATION\n\nBooking ID: ${booking.id}\n\nPassenger: ${booking.user?.name || ''}\nEmail: ${booking.user?.email || ''}\nRoute: ${booking.busDetails?.from || ''} → ${booking.busDetails?.to || ''}\nDate: ${new Date(booking.busDetails?.departure || booking.createdAt || Date.now()).toLocaleString()}\nSeats: ${booking.seats.join(', ')}\nTotal Amount: ₹${booking.payment?.totalAmount || 0}\nDiscount: ₹${booking.payment?.discount || 0}\nFinal Amount: ₹${booking.payment?.finalAmount || 0}\n`;
+      const blob = new Blob([content], { type: 'text/plain' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BookMySeat_Ticket_${booking.id}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    }
   };
 
   if (!user) {
@@ -129,7 +123,12 @@ export default function MyAccount() {
     return null;
   }
 
-  const userBookings = user ? getUserBookings(user.id) : [];
+  const [userBookings, setUserBookings] = useState([]);
+
+  React.useEffect(() => {
+    // Clear all existing bookings
+    setUserBookings([]);
+  }, [user]);
 
   const handleProfileUpdate = (e) => {
     e.preventDefault();
@@ -153,31 +152,16 @@ export default function MyAccount() {
     }
   };
 
-  const handleCancelBooking = (booking) => {
-    const travelDate = new Date(booking.busDetails.departure);
-    const today = new Date();
-    const timeDiff = travelDate.getTime() - today.getTime();
-    const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24));
-    
-    let refundPercentage;
-    let refundMessage;
-    
-    if (daysDiff > 0) {
-      refundPercentage = 75;
-      refundMessage = `You will receive 75% refund (₹${Math.round((booking.payment.finalAmount * 75) / 100)}) as you're cancelling before the travel date.`;
-    } else if (daysDiff === 0) {
-      refundPercentage = 45;
-      refundMessage = `You will receive 45% refund (₹${Math.round((booking.payment.finalAmount * 45) / 100)}) as you're cancelling on the travel date.`;
-    } else {
-      alert("Cannot cancel booking after the travel date.");
-      return;
-    }
-    
-    if (window.confirm(`Are you sure you want to cancel this booking?\n\n${refundMessage}\n\nThis action cannot be undone.`)) {
-      const result = cancelBooking(booking.id);
-      if (result) {
-        alert(`Booking cancelled successfully!\nRefund of ₹${result.refundAmount} (${result.refundPercentage}%) will be processed within 5-7 business days.`);
-      }
+  const handleCancelBooking = async (booking) => {
+    if (!window.confirm('Are you sure you want to cancel this booking? This action cannot be undone.')) return;
+    try{
+      const res = await cancelBooking(booking._id || booking.id);
+      alert(`Booking cancelled successfully!\nRefund of ₹${res.refundAmount} (${res.refundPercentage}%) will be processed within 5-7 business days.`);
+      // refresh bookings shown
+      const data = await getUserBookings();
+      setUserBookings(data);
+    }catch(err){
+      alert(err?.response?.data?.message || err.message || 'Cancel failed');
     }
   };
 
@@ -233,12 +217,15 @@ export default function MyAccount() {
               <h2>Your Bookings</h2>
               {userBookings.length > 0 ? (
                 <div className="bookings-list">
-                  {userBookings.map(booking => (
+                  {userBookings.map(booking => {
+                    const busInfo = booking.busDetails || booking.bus || {};
+                    const departureDate = busInfo.departure ? new Date(busInfo.departure) : null;
+                    return (
                     <div key={booking.id} className="booking-card">
                       <div className="booking-header">
-                        <h3>{booking.busDetails.from} → {booking.busDetails.to}</h3>
-                        <span className={`booking-status ${booking.status.toLowerCase()}`}>
-                          {booking.status}
+                        <h3>{(busInfo.from || 'Unknown')} → {(busInfo.to || 'Unknown')}</h3>
+                        <span className={`booking-status ${(booking.status || 'Unknown').toLowerCase()}`}>
+                          {booking.status || 'Unknown'}
                         </span>
                       </div>
                       
@@ -246,19 +233,19 @@ export default function MyAccount() {
                         <div className="travel-info">
                           <div className="info-row">
                             <span className="label">Bus:</span>
-                            <span>{booking.busDetails.name} ({booking.busDetails.busNumber})</span>
+                            <span>{busInfo.name || 'N/A'} ({busInfo.busNumber || 'N/A'})</span>
                           </div>
                           <div className="info-row">
                             <span className="label">Operator:</span>
-                            <span>{booking.busDetails.operator}</span>
+                            <span>{busInfo.operator || 'N/A'}</span>
                           </div>
                           <div className="info-row">
                             <span className="label">Travel Date:</span>
-                            <span>{new Date(booking.busDetails.departure).toLocaleDateString()}</span>
+                            <span>{departureDate ? departureDate.toLocaleDateString() : 'N/A'}</span>
                           </div>
                           <div className="info-row">
                             <span className="label">Departure:</span>
-                            <span>{new Date(booking.busDetails.departure).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                            <span>{departureDate ? departureDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'N/A'}</span>
                           </div>
                           <div className="info-row">
                             <span className="label">Seats:</span>
@@ -269,9 +256,9 @@ export default function MyAccount() {
                         <div className="payment-info">
                           <div className="info-row">
                             <span className="label">Total Amount:</span>
-                            <span>₹{booking.payment.totalAmount}</span>
+                            <span>₹{booking.payment?.totalAmount || 0}</span>
                           </div>
-                          {booking.payment.discount > 0 && (
+                          {booking.payment?.discount > 0 && (
                             <div className="info-row">
                               <span className="label">Discount:</span>
                               <span className="discount">-₹{booking.payment.discount}</span>
@@ -279,11 +266,11 @@ export default function MyAccount() {
                           )}
                           <div className="info-row final-amount">
                             <span className="label">Paid Amount:</span>
-                            <span>₹{booking.payment.finalAmount}</span>
+                            <span>₹{booking.payment?.finalAmount || 0}</span>
                           </div>
                           <div className="info-row">
                             <span className="label">Payment:</span>
-                            <span className="payment-status">{booking.payment.status}</span>
+                            <span className="payment-status">{booking.payment?.status || 'N/A'}</span>
                           </div>
                         </div>
                       </div>
@@ -291,16 +278,16 @@ export default function MyAccount() {
                       <div className="booking-footer">
                         <small>Booked on: {new Date(booking.createdAt).toLocaleString()}</small>
                         <div className="booking-actions">
-                          <button className="track-btn">Track Bus</button>
+                          <button className="action-btn track-btn">Track Bus</button>
                           <button 
-                            className="download-btn"
+                            className="action-btn download-btn"
                             onClick={() => downloadTicket(booking)}
                           >
                             Download Ticket
                           </button>
                           {booking.status === "Confirmed" && (
                             <button 
-                              className="cancel-btn"
+                              className="action-btn cancel-btn"
                               onClick={() => handleCancelBooking(booking)}
                             >
                               Cancel Booking
@@ -322,17 +309,17 @@ export default function MyAccount() {
                       )}
 
                       {/* Live Tracking for Future Trips */}
-                      {booking.status === "Confirmed" && new Date(booking.busDetails.departure) > new Date() && (
+                      {booking.status === "Confirmed" && departureDate && departureDate > new Date() && (
                         <div className="live-tracking">
                           <h4>📍 Live Tracking</h4>
                           <div className="tracking-info">
-                            {booking.busDetails.status?.includes('Delayed') ? (
+                            {busInfo.status?.includes('Delayed') ? (
                               <div className="delay-notification">
                                 <span className="delay-icon">⚠️</span>
-                                <span>Your bus is delayed. New arrival time: {new Date(new Date(booking.busDetails.arrival).getTime() + 20*60000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                                <span>Your bus is delayed. New arrival time: {busInfo.arrival ? new Date(new Date(busInfo.arrival).getTime() + 20*60000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'N/A'}</span>
                               </div>
                             ) : (
-                              <span>✅ Your bus is on time. Departure at {new Date(booking.busDetails.departure).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                              <span>✅ Your bus is on time. Departure at {departureDate ? departureDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'N/A'}</span>
                             )}
                           </div>
                         </div>
@@ -350,7 +337,9 @@ export default function MyAccount() {
                         </div>
                       )}
                     </div>
-                  ))}
+                    );
+                  })
+                }
                 </div>
               ) : (
                 <div className="no-bookings">
@@ -443,11 +432,31 @@ export default function MyAccount() {
                   className="language-select"
                 >
                   <option value="English">English</option>
-                  <option value="Hindi">हिंदी</option>
-                  <option value="Tamil">தமிழ்</option>
-                  <option value="Telugu">తెలుగు</option>
-                  <option value="Kannada">ಕನ್ನಡ</option>
                 </select>
+              </div>
+
+              <div className="setting-item">
+                <label>Email Notifications</label>
+                <div className="toggle-switch">
+                  <input type="checkbox" id="email-notifications" defaultChecked />
+                  <label htmlFor="email-notifications" className="switch"></label>
+                </div>
+              </div>
+
+              <div className="setting-item">
+                <label>SMS Notifications</label>
+                <div className="toggle-switch">
+                  <input type="checkbox" id="sms-notifications" defaultChecked />
+                  <label htmlFor="sms-notifications" className="switch"></label>
+                </div>
+              </div>
+
+              <div className="setting-item">
+                <label>Dark Mode</label>
+                <div className="toggle-switch">
+                  <input type="checkbox" id="dark-mode" />
+                  <label htmlFor="dark-mode" className="switch"></label>
+                </div>
               </div>
 
               <div className="setting-item">
@@ -480,7 +489,7 @@ export default function MyAccount() {
                 </div>
                 <div className="stat-card">
                   <h3>Total Spent</h3>
-                  <p>₹{userBookings.reduce((sum, b) => sum + b.payment.finalAmount, 0)}</p>
+                  <p>₹{userBookings.reduce((sum, b) => sum + (b.payment?.finalAmount || 0), 0)}</p>
                 </div>
                 <div className="stat-card">
                   <h3>Favorite Route</h3>
@@ -492,13 +501,13 @@ export default function MyAccount() {
                 {userBookings.map(booking => (
                   <div key={booking.id} className="timeline-item">
                     <div className="timeline-date">
-                      {new Date(booking.busDetails.departure).toLocaleDateString()}
+                      {booking.busDetails?.departure ? new Date(booking.busDetails.departure).toLocaleDateString() : 'N/A'}
                     </div>
                     <div className="timeline-content">
-                      <h4>{booking.busDetails.from} → {booking.busDetails.to}</h4>
-                      <p>{booking.busDetails.name} • Seats: {booking.seats.join(", ")}</p>
-                      <span className="timeline-amount">₹{booking.payment.finalAmount}</span>
-                      <button className="track-bus-btn" onClick={() => alert(`Tracking ${booking.busDetails.name} - Currently at ${booking.busDetails.from}`)}>Track Bus</button>
+                      <h4>{booking.busDetails?.from || 'N/A'} → {booking.busDetails?.to || 'N/A'}</h4>
+                      <p>{booking.busDetails?.name || 'N/A'} • Seats: {booking.seats?.join(", ") || 'N/A'}</p>
+                      <span className="timeline-amount">₹{booking.payment?.finalAmount || 0}</span>
+                      <button className="track-bus-btn" onClick={() => alert(`Tracking ${booking.busDetails?.name || 'Bus'} - Currently at ${booking.busDetails?.from || 'Unknown'}`)}>Track Bus</button>
                     </div>
                   </div>
                 ))}

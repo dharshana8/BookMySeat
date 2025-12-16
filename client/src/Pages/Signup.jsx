@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import MessagePopup from "../Components/MessagePopup";
 import "./css/Signup.css";
 
 export default function Signup() {
@@ -10,6 +11,9 @@ export default function Signup() {
     password: ""
   });
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [popup, setPopup] = useState({ show: false, message: "", type: "" });
+  const [loading, setLoading] = useState(false);
   const { signup } = useAuth();
   const navigate = useNavigate();
 
@@ -17,9 +21,10 @@ export default function Signup() {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     setError("");
+    setSuccess("");
 
     if (!form.name || !form.email || !form.password) {
       setError("All fields are required.");
@@ -31,12 +36,15 @@ export default function Signup() {
       return;
     }
 
+    setLoading(true);
     try {
-      signup(form);
-      alert("Account created successfully!");
-      navigate("/dashboard");
+      await signup(form);
+      setPopup({ show: true, message: "Account created successfully! Welcome to BookMySeat!", type: "success" });
+      setTimeout(() => navigate("/account"), 2000);
     } catch (err) {
-      setError(err.message);
+      setPopup({ show: true, message: err?.response?.data?.message || err.message || 'Signup failed', type: "error" });
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -78,9 +86,10 @@ export default function Signup() {
             />
 
             {error && <div className="signup-error">{error}</div>}
+            {success && <div className="signup-success">{success}</div>}
 
-            <button className="signup-btn" type="submit">
-              Create Account
+            <button className="signup-btn" type="submit" disabled={loading}>
+              {loading ? "Creating Account..." : "Create Account"}
             </button>
           </form>
 
@@ -106,6 +115,14 @@ export default function Signup() {
         </div>
 
       </div>
+      
+      {popup.show && (
+        <MessagePopup 
+          message={popup.message} 
+          type={popup.type} 
+          onClose={() => setPopup({ show: false, message: "", type: "" })} 
+        />
+      )}
     </div>
   );
 }

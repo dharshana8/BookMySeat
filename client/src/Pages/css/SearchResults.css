@@ -135,6 +135,22 @@
   color: white;
 }
 
+.sort-select {
+  padding: 8px 12px;
+  border: 2px solid #e9ecef;
+  border-radius: 8px;
+  background: white;
+  font-size: 14px;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.3s;
+  min-width: 180px;
+}
+
+.sort-select:focus {
+  border-color: #3498db;
+}
+
 .bus-results {
   display: flex;
   flex-direction: column;

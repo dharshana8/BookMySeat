@@ -98,9 +98,16 @@
   transition: all 0.2s;
 }
 
-.login-btn:hover{
+.login-btn:hover:not(:disabled){
   background: #b71c1c;
   transform: translateY(-1px);
+}
+
+.login-btn:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 
 /* foot */

@@ -4,365 +4,190 @@ export const COUPONS = [
   { code: "WEEKEND20", discount: 20, type: "percentage", minAmount: 400, description: "20% off on weekend bookings" }
 ];
 
-export const INITIAL_BUSES = [
-  {
-    id: "BUS-001",
-    name: "Express Travels",
-    from: "Chennai",
-    to: "Bangalore", 
-    departure: "2025-01-25T06:00:00",
-    arrival: "2025-01-25T12:00:00",
-    fare: 450,
-    totalSeats: 40,
-    availableSeats: 35,
-    type: "AC Sleeper",
-    rating: 4.2,
-    amenities: ["WiFi", "Charging Port", "Blanket", "Water Bottle", "Snacks"],
-    operator: "Express Travels Pvt Ltd",
-    busNumber: "TN01AB1234",
-    seatLayout: "2+1",
-    imageUrl: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=400&h=250&fit=crop",
-    description: "Comfortable AC sleeper bus with modern amenities for a pleasant journey.",
-    bookedSeats: ["1A", "2B", "5A", "7C", "12B"],
-    checkpoints: [
-      { name: "Chennai Central", time: "06:00", type: "start" },
-      { name: "Hosur", time: "08:30", type: "stop" },
-      { name: "Krishnagiri", time: "09:45", type: "stop" },
-      { name: "Bangalore Majestic", time: "12:00", type: "end" }
-    ],
-    status: "On Time"
-  },
-  {
-    id: "BUS-002", 
-    name: "Royal Express",
-    from: "Coimbatore",
-    to: "Chennai",
-    departure: "2025-01-25T22:00:00", 
-    arrival: "2025-01-26T06:00:00",
-    fare: 380,
-    totalSeats: 36,
-    availableSeats: 28,
-    type: "AC Semi Sleeper",
-    rating: 4.0,
-    amenities: ["WiFi", "Charging Port", "Water Bottle"],
-    operator: "Royal Travels",
-    busNumber: "TN02CD5678",
-    seatLayout: "2+2",
-    imageUrl: "https://images.unsplash.com/photo-1570125909232-eb263c188f7e?w=400&h=250&fit=crop",
-    description: "Royal comfort with semi-sleeper seats and excellent service.",
-    bookedSeats: ["3A", "3B", "8C", "8D", "15A", "15B", "20C", "20D"],
-    checkpoints: [
-      { name: "Coimbatore RS", time: "22:00", type: "start" },
-      { name: "Tirupur", time: "22:45", type: "stop" },
-      { name: "Erode", time: "23:30", type: "stop" },
-      { name: "Salem", time: "01:15", type: "stop" },
-      { name: "Dharmapuri", time: "02:45", type: "stop" },
-      { name: "Chennai CMBT", time: "06:00", type: "end" }
-    ],
-    status: "Delayed by 15 mins"
-  },
-  {
-    id: "BUS-003",
-    name: "City Connect",
-    from: "Madurai", 
-    to: "Coimbatore",
-    departure: "2025-01-25T14:30:00",
-    arrival: "2025-01-25T18:00:00", 
-    fare: 220,
-    totalSeats: 45,
-    availableSeats: 42,
-    type: "Non AC",
-    rating: 3.8,
-    amenities: ["Water Bottle"],
-    operator: "City Connect Travels",
-    busNumber: "TN03EF9012",
-    seatLayout: "2+3",
-    imageUrl: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=250&fit=crop",
-    description: "Budget-friendly travel option with reliable service.",
-    bookedSeats: ["10A", "10B", "25E"],
-    checkpoints: [
-      { name: "Madurai Periyar", time: "14:30", type: "start" },
-      { name: "Dindigul", time: "15:45", type: "stop" },
-      { name: "Palani", time: "16:30", type: "stop" },
-      { name: "Coimbatore Gandhipuram", time: "18:00", type: "end" }
-    ],
-    status: "On Time"
-  },
-  {
-    id: "BUS-013",
-    name: "Mysore Express",
-    from: "Coimbatore",
-    to: "Mysore",
-    departure: "2025-12-13T22:30:00",
-    arrival: "2025-12-14T05:00:00",
-    fare: 380,
-    totalSeats: 40,
-    availableSeats: 35,
-    type: "AC Sleeper",
-    rating: 4.1,
-    amenities: ["WiFi", "Charging Port", "Blanket", "Water Bottle"],
-    operator: "Karnataka Travels",
-    busNumber: "KA08MYS456",
-    seatLayout: "2+1",
-    imageUrl: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=400&h=250&fit=crop",
-    description: "Comfortable overnight journey to Mysore with AC sleeper comfort.",
-    bookedSeats: ["1A", "3B", "7C", "12A", "15B"],
-    checkpoints: [
-      { name: "Coimbatore RS", time: "22:30", type: "start" },
-      { name: "Mettupalayam", time: "23:15", type: "stop" },
-      { name: "Gudalur", time: "01:00", type: "stop" },
-      { name: "Ooty Road", time: "02:30", type: "stop" },
-      { name: "Mysore City", time: "05:00", type: "end" }
-    ],
-    status: "On Time"
-  },
-  {
-    id: "BUS-004",
-    name: "Luxury Liner",
-    from: "Chennai",
-    to: "Hyderabad",
-    departure: "2025-01-25T21:00:00",
-    arrival: "2025-01-26T07:00:00",
-    fare: 650,
-    totalSeats: 32,
-    availableSeats: 30,
-    type: "AC Sleeper",
-    rating: 4.5,
-    amenities: ["WiFi", "Charging Port", "Blanket", "Pillow", "Water Bottle", "Snacks", "Entertainment"],
-    operator: "Luxury Travels",
-    busNumber: "TN04GH3456",
-    seatLayout: "1+1",
-    imageUrl: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=400&h=250&fit=crop",
-    description: "Premium luxury bus with individual sleeper pods and top-class amenities.",
-    bookedSeats: ["5A", "12B"],
-    checkpoints: [
-      { name: "Chennai CMBT", time: "21:00", type: "start" },
-      { name: "Chittoor", time: "23:30", type: "stop" },
-      { name: "Tirupati", time: "00:15", type: "stop" },
-      { name: "Kurnool", time: "03:45", type: "stop" },
-      { name: "Hyderabad Jubilee", time: "07:00", type: "end" }
-    ],
-    status: "On Time"
-  },
-  {
-    id: "BUS-005",
-    name: "Super Fast",
-    from: "Bangalore",
-    to: "Chennai",
-    departure: "2025-01-25T23:00:00",
-    arrival: "2025-01-26T05:30:00",
-    fare: 520,
-    totalSeats: 38,
-    availableSeats: 32,
-    type: "AC Sleeper",
-    rating: 4.3,
-    amenities: ["WiFi", "Charging Port", "Blanket", "Water Bottle"],
-    operator: "Super Fast Travels",
-    busNumber: "KA05MN7890",
-    seatLayout: "2+1",
-    imageUrl: "https://images.unsplash.com/photo-1570125909232-eb263c188f7e?w=400&h=250&fit=crop",
-    description: "Fast and comfortable overnight journey with modern facilities.",
-    bookedSeats: ["2A", "4B", "6C", "8A", "10B", "12C"],
-    checkpoints: [
-      { name: "Bangalore Majestic", time: "23:00", type: "start" },
-      { name: "Hosur", time: "00:30", type: "stop" },
-      { name: "Krishnagiri", time: "01:45", type: "stop" },
-      { name: "Vellore", time: "03:15", type: "stop" },
-      { name: "Chennai CMBT", time: "05:30", type: "end" }
-    ],
-    status: "On Time"
-  },
-  {
-    id: "BUS-006",
-    name: "Night Rider",
-    from: "Mumbai",
-    to: "Pune",
-    departure: "2025-01-25T22:30:00",
-    arrival: "2025-01-26T02:00:00",
-    fare: 280,
-    totalSeats: 44,
-    availableSeats: 38,
-    type: "AC Semi Sleeper",
-    rating: 4.1,
-    amenities: ["WiFi", "Charging Port", "Water Bottle"],
-    operator: "Night Rider Travels",
-    busNumber: "MH12PQ3456",
-    seatLayout: "2+2",
-    imageUrl: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=250&fit=crop",
-    description: "Comfortable night travel with semi-sleeper seats.",
-    bookedSeats: ["1A", "1B", "3C", "3D", "5A", "5B"],
-    checkpoints: [
-      { name: "Mumbai Dadar", time: "22:30", type: "start" },
-      { name: "Panvel", time: "23:15", type: "stop" },
-      { name: "Lonavala", time: "00:45", type: "stop" },
-      { name: "Pune Shivajinagar", time: "02:00", type: "end" }
-    ],
-    status: "On Time"
-  },
-  {
-    id: "BUS-007",
-    name: "Delhi Express",
-    from: "Delhi",
-    to: "Jaipur",
-    departure: "2025-01-25T08:00:00",
-    arrival: "2025-01-25T13:30:00",
-    fare: 350,
-    totalSeats: 42,
-    availableSeats: 36,
-    type: "AC Semi Sleeper",
-    rating: 4.0,
-    amenities: ["WiFi", "Charging Port", "Water Bottle"],
-    operator: "Delhi Express Travels",
-    busNumber: "DL08RS4567",
-    seatLayout: "2+2",
-    imageUrl: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=400&h=250&fit=crop",
-    description: "Express service connecting Delhi to Jaipur with comfort.",
-    bookedSeats: ["1A", "2B", "5C", "7D", "9A", "11B"],
-    checkpoints: [
-      { name: "Delhi ISBT", time: "08:00", type: "start" },
-      { name: "Gurgaon", time: "09:00", type: "stop" },
-      { name: "Alwar", time: "11:15", type: "stop" },
-      { name: "Jaipur Sindhi Camp", time: "13:30", type: "end" }
-    ],
-    status: "On Time"
-  },
-  {
-    id: "BUS-008",
-    name: "Kolkata Rider",
-    from: "Kolkata",
-    to: "Bhubaneswar",
-    departure: "2025-01-25T20:00:00",
-    arrival: "2025-01-26T05:00:00",
-    fare: 480,
-    totalSeats: 36,
-    availableSeats: 30,
-    type: "AC Sleeper",
-    rating: 4.2,
-    amenities: ["WiFi", "Charging Port", "Blanket", "Water Bottle"],
-    operator: "Kolkata Rider Travels",
-    busNumber: "WB19TU8901",
-    seatLayout: "2+1",
-    imageUrl: "https://images.unsplash.com/photo-1570125909232-eb263c188f7e?w=400&h=250&fit=crop",
-    description: "Comfortable sleeper bus for long-distance travel.",
-    bookedSeats: ["3A", "5B", "7C", "9A", "11B", "13C"],
-    checkpoints: [
-      { name: "Kolkata Esplanade", time: "20:00", type: "start" },
-      { name: "Kharagpur", time: "22:30", type: "stop" },
-      { name: "Balasore", time: "01:15", type: "stop" },
-      { name: "Bhubaneswar", time: "05:00", type: "end" }
-    ],
-    status: "On Time"
-  },
-  {
-    id: "BUS-009",
-    name: "Ahmedabad Express",
-    from: "Ahmedabad",
-    to: "Mumbai",
-    departure: "2025-01-25T22:00:00",
-    arrival: "2025-01-26T06:30:00",
-    fare: 420,
-    totalSeats: 40,
-    availableSeats: 34,
-    type: "AC Sleeper",
-    rating: 4.1,
-    amenities: ["WiFi", "Charging Port", "Blanket", "Water Bottle"],
-    operator: "Gujarat Travels",
-    busNumber: "GJ01VW2345",
-    seatLayout: "2+1",
-    imageUrl: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=250&fit=crop",
-    description: "Reliable overnight service with AC sleeper comfort.",
-    bookedSeats: ["2A", "4B", "6C", "8A", "10B", "12C"],
-    checkpoints: [
-      { name: "Ahmedabad ST", time: "22:00", type: "start" },
-      { name: "Vadodara", time: "23:45", type: "stop" },
-      { name: "Surat", time: "02:30", type: "stop" },
-      { name: "Mumbai Central", time: "06:30", type: "end" }
-    ],
-    status: "On Time"
-  },
-  {
-    id: "BUS-010",
-    name: "Kochi Express",
-    from: "Kochi",
-    to: "Bangalore",
-    departure: "2025-01-25T21:30:00",
-    arrival: "2025-01-26T08:00:00",
-    fare: 550,
-    totalSeats: 38,
-    availableSeats: 32,
-    type: "AC Sleeper",
-    rating: 4.3,
-    amenities: ["WiFi", "Charging Port", "Blanket", "Water Bottle", "Snacks"],
-    operator: "Kerala Travels",
-    busNumber: "KL07XY6789",
-    seatLayout: "2+1",
-    imageUrl: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=400&h=250&fit=crop",
-    description: "Premium service connecting Kerala to Karnataka.",
-    bookedSeats: ["1A", "3B", "5C", "7A", "9B", "11C"],
-    checkpoints: [
-      { name: "Kochi Vytilla", time: "21:30", type: "start" },
-      { name: "Thrissur", time: "22:45", type: "stop" },
-      { name: "Palakkad", time: "00:30", type: "stop" },
-      { name: "Salem", time: "04:15", type: "stop" },
-      { name: "Bangalore Majestic", time: "08:00", type: "end" }
-    ],
-    status: "Delayed by 20 mins"
-  },
-  {
-    id: "BUS-011",
-    name: "Pune Express",
-    from: "Pune",
-    to: "Goa",
-    departure: "2025-01-25T23:00:00",
-    arrival: "2025-01-26T08:30:00",
-    fare: 650,
-    totalSeats: 35,
-    availableSeats: 28,
-    type: "AC Sleeper",
-    rating: 4.4,
-    amenities: ["WiFi", "Charging Port", "Blanket", "Pillow", "Water Bottle"],
-    operator: "Maharashtra Travels",
-    busNumber: "MH14ZA9012",
-    seatLayout: "2+1",
-    imageUrl: "https://images.unsplash.com/photo-1570125909232-eb263c188f7e?w=400&h=250&fit=crop",
-    description: "Luxury travel to Goa with comfortable sleeper berths.",
-    bookedSeats: ["2A", "4B", "6C", "8A", "10B", "12C", "14A"],
-    checkpoints: [
-      { name: "Pune Shivajinagar", time: "23:00", type: "start" },
-      { name: "Satara", time: "01:30", type: "stop" },
-      { name: "Kolhapur", time: "04:00", type: "stop" },
-      { name: "Panaji", time: "08:30", type: "end" }
-    ],
-    status: "On Time"
-  },
-  {
-    id: "BUS-012",
-    name: "Lucknow Liner",
-    from: "Lucknow",
-    to: "Delhi",
-    departure: "2025-01-25T22:30:00",
-    arrival: "2025-01-26T06:00:00",
-    fare: 380,
-    totalSeats: 44,
-    availableSeats: 38,
-    type: "AC Semi Sleeper",
-    rating: 3.9,
-    amenities: ["WiFi", "Charging Port", "Water Bottle"],
-    operator: "UP Roadways",
-    busNumber: "UP32BC3456",
-    seatLayout: "2+2",
-    imageUrl: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=250&fit=crop",
-    description: "Government operated reliable service with good connectivity.",
-    bookedSeats: ["1A", "1B", "3C", "3D", "5A", "5B"],
-    checkpoints: [
-      { name: "Lucknow Charbagh", time: "22:30", type: "start" },
-      { name: "Bareilly", time: "01:15", type: "stop" },
-      { name: "Moradabad", time: "03:45", type: "stop" },
-      { name: "Delhi ISBT", time: "06:00", type: "end" }
-    ],
-    status: "On Time"
+// Generate buses for the next 7 days
+function generateDailyBuses() {
+  const buses = [];
+  const today = new Date();
+  
+  const defaultRoutes = [
+    {
+      id: "BUS-001",
+      name: "Express Travels",
+      from: "Chennai",
+      to: "Bangalore",
+      departureTime: "06:00",
+      arrivalTime: "12:00",
+      fare: 450,
+      totalSeats: 35,
+      availableSeats: 28,
+      type: "AC Sleeper",
+      rating: 4.2,
+      operator: "Express Travels",
+      busNumber: "TN01AB1234",
+      seatLayout: "2+1",
+      amenities: ["WiFi", "Charging Port", "Blanket", "Water Bottle"]
+    },
+    {
+      id: "BUS-002",
+      name: "Royal Express",
+      from: "Mumbai",
+      to: "Pune",
+      departureTime: "22:00",
+      arrivalTime: "02:00",
+      fare: 380,
+      totalSeats: 40,
+      availableSeats: 32,
+      type: "AC Semi Sleeper",
+      rating: 4.0,
+      operator: "Royal Travels",
+      busNumber: "MH12CD5678",
+      seatLayout: "2+2",
+      amenities: ["WiFi", "Charging Port", "Water Bottle"]
+    },
+    {
+      id: "BUS-003",
+      name: "Delhi Express",
+      from: "Delhi",
+      to: "Jaipur",
+      departureTime: "08:00",
+      arrivalTime: "13:30",
+      fare: 350,
+      totalSeats: 42,
+      availableSeats: 36,
+      type: "AC Semi Sleeper",
+      rating: 4.0,
+      operator: "Delhi Express",
+      busNumber: "DL08EF9012",
+      seatLayout: "2+2",
+      amenities: ["WiFi", "Charging Port", "Water Bottle"]
+    },
+    {
+      id: "BUS-004",
+      name: "Kolkata Rider",
+      from: "Kolkata",
+      to: "Bhubaneswar",
+      departureTime: "20:00",
+      arrivalTime: "05:00",
+      fare: 480,
+      totalSeats: 36,
+      availableSeats: 30,
+      type: "AC Sleeper",
+      rating: 4.2,
+      operator: "Kolkata Travels",
+      busNumber: "WB19GH3456",
+      seatLayout: "2+1",
+      amenities: ["WiFi", "Charging Port", "Blanket", "Water Bottle"]
+    },
+    {
+      id: "BUS-005",
+      name: "Ahmedabad Express",
+      from: "Ahmedabad",
+      to: "Mumbai",
+      departureTime: "22:00",
+      arrivalTime: "06:30",
+      fare: 420,
+      totalSeats: 40,
+      availableSeats: 34,
+      type: "AC Sleeper",
+      rating: 4.1,
+      operator: "Gujarat Travels",
+      busNumber: "GJ01IJ7890",
+      seatLayout: "2+1",
+      amenities: ["WiFi", "Charging Port", "Blanket", "Water Bottle"]
+    },
+    {
+      id: "BUS-006",
+      name: "Kochi Express",
+      from: "Kochi",
+      to: "Bangalore",
+      departureTime: "21:30",
+      arrivalTime: "08:00",
+      fare: 550,
+      totalSeats: 38,
+      availableSeats: 32,
+      type: "AC Sleeper",
+      rating: 4.3,
+      operator: "Kerala Travels",
+      busNumber: "KL07KL1234",
+      seatLayout: "2+1",
+      amenities: ["WiFi", "Charging Port", "Blanket", "Water Bottle", "Snacks"]
+    },
+    {
+      id: "BUS-007",
+      name: "Hyderabad Link",
+      from: "Hyderabad",
+      to: "Chennai",
+      departureTime: "23:00",
+      arrivalTime: "07:00",
+      fare: 520,
+      totalSeats: 40,
+      availableSeats: 35,
+      type: "AC Sleeper",
+      rating: 4.1,
+      operator: "South Travels",
+      busNumber: "TS09MN5678",
+      seatLayout: "2+1",
+      amenities: ["WiFi", "Charging Port", "Blanket", "Water Bottle"]
+    },
+    {
+      id: "BUS-008",
+      name: "Pune Express",
+      from: "Pune",
+      to: "Goa",
+      departureTime: "23:00",
+      arrivalTime: "08:30",
+      fare: 650,
+      totalSeats: 35,
+      availableSeats: 28,
+      type: "AC Sleeper",
+      rating: 4.4,
+      operator: "Maharashtra Travels",
+      busNumber: "MH14OP9012",
+      seatLayout: "2+1",
+      amenities: ["WiFi", "Charging Port", "Blanket", "Pillow", "Water Bottle"]
+    }
+  ];
+
+  // Generate buses for next 7 days
+  for (let day = 0; day < 7; day++) {
+    const currentDate = new Date(today);
+    currentDate.setDate(today.getDate() + day);
+    
+    defaultRoutes.forEach((route, index) => {
+      const departureDateTime = new Date(currentDate);
+      const [depHour, depMinute] = route.departureTime.split(':');
+      departureDateTime.setHours(parseInt(depHour), parseInt(depMinute), 0, 0);
+      
+      const arrivalDateTime = new Date(departureDateTime);
+      const [arrHour, arrMinute] = route.arrivalTime.split(':');
+      arrivalDateTime.setHours(parseInt(arrHour), parseInt(arrMinute), 0, 0);
+      
+      // If arrival is next day
+      if (arrivalDateTime <= departureDateTime) {
+        arrivalDateTime.setDate(arrivalDateTime.getDate() + 1);
+      }
+      
+      buses.push({
+        ...route,
+        id: `${route.id}-${day}`,
+        departure: departureDateTime.toISOString(),
+        arrival: arrivalDateTime.toISOString(),
+        bookedSeats: [],
+        status: "On Time",
+        imageUrl: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=400&h=250&fit=crop",
+        description: `Daily service from ${route.from} to ${route.to}`,
+        checkpoints: [
+          { name: route.from, time: route.departureTime, type: "start" },
+          { name: route.to, time: route.arrivalTime, type: "end" }
+        ]
+      });
+    });
   }
-];
+  
+  return buses;
+}
+
+export const INITIAL_BUSES = generateDailyBuses();
 
 export const BUS_TYPES = ["AC Sleeper", "AC Semi Sleeper", "Non AC", "Volvo AC", "Multi Axle"];
 

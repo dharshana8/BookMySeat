@@ -123,11 +123,15 @@ export default function SearchResults() {
             </div>
             <div className="sort-options">
               <span>Sort by:</span>
-              <div className="sort-buttons">
-                <button className={sortBy === '' ? 'active' : ''} onClick={() => setSortBy('')}>Ratings</button>
-                <button className={sortBy === 'departure_asc' ? 'active' : ''} onClick={() => setSortBy('departure_asc')}>Departure time</button>
-                <button className={sortBy === 'price_asc' ? 'active' : ''} onClick={() => setSortBy('price_asc')}>Price</button>
-              </div>
+              <select value={sortBy} onChange={handleSortChange} className="sort-select">
+                <option value="">Default</option>
+                <option value="rating_desc">Highest Rating</option>
+                <option value="departure_asc">Earliest Departure</option>
+                <option value="departure_desc">Latest Departure</option>
+                <option value="price_asc">Lowest Price</option>
+                <option value="price_desc">Highest Price</option>
+                <option value="duration_asc">Shortest Duration</option>
+              </select>
             </div>
           </div>
 

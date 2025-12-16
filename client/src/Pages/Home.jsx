@@ -108,31 +108,6 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Popular Routes */}
-      <h2 className="section-title">Popular Routes</h2>
-      <div className="routes-grid">
-        <div className="route-card">
-          <h4>Chennai → Bangalore</h4>
-          <p>Starting from ₹450</p>
-          <span className="route-time">6 hours</span>
-        </div>
-        <div className="route-card">
-          <h4>Coimbatore → Chennai</h4>
-          <p>Starting from ₹380</p>
-          <span className="route-time">8 hours</span>
-        </div>
-        <div className="route-card">
-          <h4>Madurai → Coimbatore</h4>
-          <p>Starting from ₹220</p>
-          <span className="route-time">3.5 hours</span>
-        </div>
-        <div className="route-card">
-          <h4>Chennai → Hyderabad</h4>
-          <p>Starting from ₹650</p>
-          <span className="route-time">10 hours</span>
-        </div>
-      </div>
-
       <Footer />
       
       {/* Coupon Success Modal */}
