@@ -113,6 +113,17 @@
   transform: translateY(-1px);
 }
 
+.auth-btn:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.auth-btn:disabled:hover {
+  background: #ccc;
+  transform: none;
+}
+
 .test-credentials {
   text-align: center;
   margin-top: 16px;
@@ -123,6 +134,27 @@
 .test-credentials small {
   color: #666;
   font-size: 12px;
+}
+
+.switch-mode {
+  text-align: center;
+  margin-top: 16px;
+  color: #666;
+  font-size: 14px;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--red);
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: underline;
+  margin-left: 4px;
+}
+
+.link-btn:hover {
+  color: #b71c1c;
 }
 
 @media (max-width: 480px) {

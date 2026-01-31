@@ -1,548 +1,824 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useBus } from "../context/BusContext";
 import { useAuth } from "../context/AuthContext";
+import { useCoupon } from "../context/CouponContext";
 import { useNavigate } from "react-router-dom";
-import "./css/AdminDashboard.css";
+import MessagePopup from "../Components/MessagePopup";
+import LoadingSpinner from "../Components/LoadingSpinner";
+import ScrollToTop from "../Components/ScrollToTop";
+import "./css/AdminDashBoard.css";
 
 export default function AdminDashBoard() {
-  const { buses, allBuses, deleteBus, bookings, editBus, clearBookingHistory, refreshBusData } = useBus();
-  const adminBuses = buses; // Use filtered buses (future dates only)
-  const { user } = useAuth();
+  const { buses, deleteBus, bookings, loading, clearAllBookings, updateBusDelay, clearBusDelay, getDelayHistory } = useBus();
+  const { user, token } = useAuth();
+  const { coupons, addCoupon: addCouponToContext, updateCoupon, deleteCoupon: deleteCouponFromContext, toggleCouponStatus } = useCoupon();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("buses");
-  const [helpTickets, setHelpTickets] = useState(() => {
-    return JSON.parse(localStorage.getItem("help_tickets") || "[]");
-  });
-  const [delayForm, setDelayForm] = useState({ busId: "", delayMinutes: "" });
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterType, setFilterType] = useState("");
+  const [sortBy, setSortBy] = useState("name");
+  const [popup, setPopup] = useState({ show: false, message: "", type: "" });
+  const [notification, setNotification] = useState({ show: false, message: "", type: "info" });
 
-  const updateTicketStatus = (ticketId, newStatus) => {
-    const updatedTickets = helpTickets.map(ticket =>
-      ticket.id === ticketId ? { ...ticket, status: newStatus } : ticket
-    );
-    setHelpTickets(updatedTickets);
-    localStorage.setItem("help_tickets", JSON.stringify(updatedTickets));
+  const [couponForm, setCouponForm] = useState({ code: "", discount: "", type: "percentage", minAmount: "", maxDiscount: "", expiryDate: "", isActive: true });
+  const [editingCoupon, setEditingCoupon] = useState(null);
+  const [showAllBuses, setShowAllBuses] = useState(false);
+  const [contacts, setContacts] = useState([]);
+  const [loadingContacts, setLoadingContacts] = useState(false);
+
+  const showNotification = (message, type = "info") => {
+    setNotification({ show: true, message, type });
+    setTimeout(() => setNotification({ show: false, message: "", type: "info" }), 4000);
   };
 
-  if (!user || user.role !== "admin") {
-    navigate("/login");
-    return null;
-  }
-
-  const handleDeleteBus = (busId) => {
-    if (window.confirm("Are you sure you want to delete this bus?")) {
-      deleteBus(busId);
+  const fetchContacts = async () => {
+    setLoadingContacts(true);
+    try {
+      const response = await fetch('http://localhost:5000/api/contact/all', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (response.ok) {
+        setContacts(data);
+      }
+    } catch (err) {
+      showNotification('Failed to load support tickets', 'error');
+    } finally {
+      setLoadingContacts(false);
     }
   };
 
-  const handleEditBus = (busId) => {
-    navigate(`/admin/edit/${busId}`);
+  const updateContactStatus = async (contactId, status, adminResponse = '') => {
+    try {
+      const response = await fetch(`http://localhost:5000/api/contact/${contactId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ status, adminResponse })
+      });
+      
+      if (response.ok) {
+        await fetchContacts();
+        if (adminResponse) {
+          showNotification('Response sent successfully to customer!', 'success');
+        } else {
+          showNotification('Support ticket status updated', 'success');
+        }
+      }
+    } catch (err) {
+      showNotification('Failed to update support ticket', 'error');
+    }
   };
+
+  const deleteContact = async (contactId) => {
+    try {
+      const response = await fetch(`http://localhost:5000/api/contact/${contactId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      
+      if (response.ok) {
+        await fetchContacts();
+        showNotification('Ticket deleted successfully', 'success');
+      }
+    } catch (err) {
+      showNotification('Failed to delete support ticket', 'error');
+    }
+  };
+
+  const addCoupon = async () => {
+    if (!couponForm.code || !couponForm.discount || !couponForm.minAmount || !couponForm.expiryDate) {
+      showNotification("Please fill all required fields", "warning");
+      return;
+    }
+    try {
+      const newCoupon = { ...couponForm, discount: parseFloat(couponForm.discount), minAmount: parseFloat(couponForm.minAmount), maxDiscount: parseFloat(couponForm.maxDiscount) || 0 };
+      await addCouponToContext(newCoupon);
+      setCouponForm({ code: "", discount: "", type: "percentage", minAmount: "", maxDiscount: "", expiryDate: "", isActive: true });
+      showNotification("Coupon added successfully", "success");
+    } catch (err) {
+      showNotification(err.message, "error");
+    }
+  };
+
+  const updateCouponHandler = async () => {
+    try {
+      const updates = { ...couponForm, discount: parseFloat(couponForm.discount), minAmount: parseFloat(couponForm.minAmount), maxDiscount: parseFloat(couponForm.maxDiscount) || 0 };
+      await updateCoupon(editingCoupon._id, updates);
+      setEditingCoupon(null);
+      setCouponForm({ code: "", discount: "", type: "percentage", minAmount: "", maxDiscount: "", expiryDate: "", isActive: true });
+      showNotification("Coupon updated successfully", "success");
+    } catch (err) {
+      showNotification(err.message, "error");
+    }
+  };
+
+  const deleteCoupon = async (id) => {
+    try {
+      await deleteCouponFromContext(id);
+      showNotification("Coupon deleted successfully", "success");
+    } catch (err) {
+      showNotification(err.message, "error");
+    }
+  };
+
+  const editCoupon = (coupon) => {
+    setEditingCoupon(coupon);
+    setCouponForm({ 
+      ...coupon, 
+      discount: coupon.discount.toString(), 
+      minAmount: coupon.minAmount.toString(), 
+      maxDiscount: coupon.maxDiscount.toString(),
+      expiryDate: new Date(coupon.expiryDate).toISOString().split('T')[0]
+    });
+  };
+
+  const toggleStatus = async (id) => {
+    try {
+      await toggleCouponStatus(id);
+      showNotification("Coupon status updated", "success");
+    } catch (err) {
+      showNotification(err.message, "error");
+    }
+  };
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    if (!user) {
+      navigate("/login");
+    } else if (user.role !== "admin") {
+      navigate("/");
+    }
+  }, [user, navigate]);
+
+  useEffect(() => {
+    if (activeTab === 'support' && user?.role === 'admin') {
+      fetchContacts();
+    }
+  }, [activeTab, user]);
+
+  const filteredBuses = useMemo(() => {
+    if (loading) return [];
+    let filtered = buses.filter(bus => {
+      const matchesSearch = bus.name.toLowerCase().includes(debouncedSearch.toLowerCase());
+      const matchesType = filterType === "" || bus.type === filterType || (filterType === "delayed" && bus.delayInfo?.isDelayed);
+      return matchesSearch && matchesType;
+    });
+    
+    return filtered.sort((a, b) => {
+      switch(sortBy) {
+        case 'fare': return a.fare - b.fare;
+        case 'departure': return new Date(a.departure) - new Date(b.departure);
+        case 'route': return `${a.from}-${a.to}`.localeCompare(`${b.from}-${b.to}`);
+        default: return a.name.localeCompare(b.name);
+      }
+    });
+  }, [buses, debouncedSearch, filterType, sortBy, loading]);
+
+  if (!user || user.role !== "admin") {
+    return <div>Loading...</div>;
+  }
 
   return (
     <div className="admin-dashboard">
       <div className="admin-header">
         <h1>Admin Dashboard</h1>
-        <p>Manage buses, bookings, and system settings</p>
+        <p>Welcome back, {user.name}!</p>
       </div>
-
+      
       <div className="admin-tabs">
-        <button
-          className={activeTab === "buses" ? "tab active" : "tab"}
+        <button 
           onClick={() => setActiveTab("buses")}
+          className={`tab-btn ${activeTab === "buses" ? "active" : ""}`}
         >
-          Manage Buses
+          🚌 Bus Management
         </button>
-        <button
-          className={activeTab === "bookings" ? "tab active" : "tab"}
+        <button 
           onClick={() => setActiveTab("bookings")}
+          className={`tab-btn ${activeTab === "bookings" ? "active" : ""}`}
         >
-          View Bookings
+          📋 Bookings
         </button>
-        <button
-          className={activeTab === "coupons" ? "tab active" : "tab"}
+        <button 
+          onClick={() => setActiveTab("delays")}
+          className={`tab-btn ${activeTab === "delays" ? "active" : ""}`}
+        >
+          ⏰ Delay Management
+        </button>
+        <button 
           onClick={() => setActiveTab("coupons")}
+          className={`tab-btn ${activeTab === "coupons" ? "active" : ""}`}
         >
-          Manage Coupons
+          🎫 Coupons
         </button>
-        <button
-          className={activeTab === "help" ? "tab active" : "tab"}
-          onClick={() => setActiveTab("help")}
+        <button 
+          onClick={() => setActiveTab("support")}
+          className={`tab-btn ${activeTab === "support" ? "active" : ""}`}
         >
-          Help Tickets
-        </button>
-        <button
-          className={activeTab === "history" ? "tab active" : "tab"}
-          onClick={() => setActiveTab("history")}
-        >
-          Booking History
-        </button>
-        <button
-          className={activeTab === "tracking" ? "tab active" : "tab"}
-          onClick={() => setActiveTab("tracking")}
-        >
-          Track Buses
-        </button>
-        <button
-          className={activeTab === "settings" ? "tab active" : "tab"}
-          onClick={() => setActiveTab("settings")}
-        >
-          Settings
+          📞 Support Tickets
         </button>
       </div>
 
       {activeTab === "buses" && (
         <div className="admin-content">
-          <div className="content-header">
-            <h2>Bus Management</h2>
-            <button className="btn-primary" onClick={() => navigate("/admin/add")}>
-              Add New Bus
-            </button>
-            <button
-              className="btn-delete"
-              style={{ marginLeft: 12, background: '#c0392b' }}
-              onClick={() => {
-                if (window.confirm('Are you sure? This will delete ALL buses and clear all bookings. This action cannot be undone.')) {
-                  // call admin clear endpoint
-                  clearBookingHistory();
-                }
-              }}
+          <div className="section-header">
+            <div className="section-title">
+              <h2>Bus Management</h2>
+              <span className="bus-count">{filteredBuses.length} buses in fleet (Total: {buses.length}, Loading: {loading ? 'Yes' : 'No'})</span>
+            </div>
+            <button 
+              onClick={() => navigate("/admin/add")}
+              className="add-btn"
             >
-              Delete All Buses & Clear Bookings
+              ➕ Add New Bus
             </button>
           </div>
-
-          <div className="bus-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Bus Name</th>
-                  <th>Route</th>
-                  <th>Type</th>
-                  <th>Seats</th>
-                  <th>Fare</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {adminBuses.map(bus => (
-                  <tr key={bus.id}>
-                    <td>{bus.name}</td>
-                    <td>{bus.from} → {bus.to}</td>
-                    <td>{bus.type}</td>
-                    <td>{bus.availableSeats}/{bus.totalSeats}</td>
-                    <td>₹{bus.fare}</td>
-                    <td>
-                      <button
-                        className="btn-edit"
-                        onClick={() => handleEditBus(bus.id)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="btn-delete"
-                        onClick={() => handleDeleteBus(bus.id)}
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
+          
+          <div className="bus-controls">
+            <div className="search-filter-row">
+              <div className="search-box">
+                <input
+                  type="text"
+                  placeholder="🔍 Search buses by name, route, or operator..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="search-input"
+                />
+              </div>
+              <div className="filter-controls">
+                <select
+                  value={filterType}
+                  onChange={(e) => setFilterType(e.target.value)}
+                  className="filter-select"
+                >
+                  <option value="">All Types</option>
+                  <option value="AC Sleeper">AC Sleeper</option>
+                  <option value="AC Semi Sleeper">AC Semi Sleeper</option>
+                  <option value="AC Seater">AC Seater</option>
+                  <option value="Non AC Seater">Non AC Seater</option>
+                  <option value="delayed">Delayed Buses</option>
+                </select>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="sort-select"
+                >
+                  <option value="name">Sort by Name</option>
+                  <option value="fare">Sort by Fare</option>
+                  <option value="departure">Sort by Departure</option>
+                  <option value="route">Sort by Route</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          
+          {loading ? (
+            <LoadingSpinner />
+          ) : filteredBuses.length > 0 ? (
+            <>
+              <div className="buses-grid">
+                {(showAllBuses ? filteredBuses : filteredBuses.slice(0, 20)).map(bus => (
+                <div key={bus.id} className="bus-card">
+                  <div className="bus-image-section">
+                    <img 
+                      src={bus.imageUrl || "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=300&h=200&fit=crop"} 
+                      alt={bus.name}
+                      className="bus-thumbnail"
+                    />
+                    <div className="bus-status">
+                      <span className={`status-badge ${bus.availableSeats > 0 ? 'available' : 'full'}`}>
+                        {bus.availableSeats > 0 ? '✅ Available' : '❌ Full'}
+                      </span>
+                    </div>
+                  </div>
+                  
+                  <div className="bus-details">
+                    <div className="bus-header">
+                      <div className="bus-title">
+                        <h3>{bus.name}</h3>
+                        <span className="bus-number">#{bus.busNumber}</span>
+                      </div>
+                      <span className="bus-type">{bus.type}</span>
+                    </div>
+                    
+                    <div className="bus-route-info">
+                      <div className="route">
+                        <span className="route-text">{bus.from} → {bus.to}</span>
+                        <span className="departure-time">
+                          {new Date(bus.departure).toLocaleString('en-IN', { 
+                            day: '2-digit', 
+                            month: 'short', 
+                            hour: '2-digit', 
+                            minute: '2-digit' 
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                    
+                    <div className="bus-stats">
+                      <div className="stat-item">
+                        <span className="stat-label">Fare</span>
+                        <span className="stat-value">₹{bus.fare}</span>
+                      </div>
+                      <div className="stat-item">
+                        <span className="stat-label">Seats</span>
+                        <span className="stat-value">{bus.availableSeats}/{bus.totalSeats}</span>
+                      </div>
+                      <div className="stat-item">
+                        <span className="stat-label">Rating</span>
+                        <span className="stat-value">⭐ {bus.rating.toFixed(1)}</span>
+                      </div>
+                      <div className="stat-item">
+                        <span className="stat-label">Operator</span>
+                        <span className="stat-value">{bus.operator}</span>
+                      </div>
+                    </div>
+                    
+                    {bus.delayInfo?.isDelayed && (
+                      <div className="delay-alert">
+                        <span className="delay-icon">⚠️</span>
+                        <span className="delay-text">Delayed by {bus.delayInfo.delayMinutes} min - {bus.delayInfo.reason}</span>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="bus-actions">
+                    <button 
+                      onClick={() => navigate(`/bus/${bus.id}/seats`)}
+                      className="view-btn"
+                      title="View Bus Details"
+                    >
+                      📋 Details
+                    </button>
+                    <button 
+                      onClick={() => navigate(`/admin/edit/${bus.id}`)}
+                      className="edit-btn"
+                      title="Edit Bus"
+                    >
+                      ✏️ Edit
+                    </button>
+                    <button 
+                      onClick={async () => {
+                        if (window.confirm(`Are you sure you want to delete ${bus.name}?`)) {
+                          try {
+                            const result = await deleteBus(bus.id);
+                            setPopup({ show: true, message: result.message, type: "success" });
+                          } catch (err) {
+                            setPopup({ show: true, message: err.message, type: "error" });
+                          }
+                        }
+                      }}
+                      className="delete-btn"
+                      title="Delete Bus"
+                    >
+                      🗑️ Delete
+                    </button>
+                  </div>
+                </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+              {!showAllBuses && filteredBuses.length > 20 && (
+                <div className="see-more-section">
+                  <button 
+                    onClick={() => setShowAllBuses(true)}
+                    className="see-more-btn"
+                  >
+                    See More ({filteredBuses.length - 20} more buses)
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="empty-state">
+              <div className="empty-icon">🔍</div>
+              <h3>No buses found</h3>
+              <p>{searchTerm || filterType ? 'No buses match your search criteria.' : 'Your bus fleet is empty.'}</p>
+              {(searchTerm || filterType) && (
+                <button 
+                  onClick={() => {
+                    setSearchTerm("");
+                    setFilterType("");
+                  }}
+                  className="clear-filters-btn"
+                >
+                  Clear Filters
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === "coupons" && (
+        <div className="admin-content">
+          <div className="section-header">
+            <h2>Coupon Management</h2>
+            <p>Create and manage discount coupons</p>
+          </div>
+          
+          <div className="coupon-form-card">
+            <h3>{editingCoupon ? "Edit Coupon" : "Add New Coupon"}</h3>
+            <div className="coupon-form">
+              <input
+                type="text"
+                placeholder="Coupon Code"
+                value={couponForm.code}
+                onChange={(e) => setCouponForm({...couponForm, code: e.target.value.toUpperCase()})}
+                className="form-input"
+              />
+              <input
+                type="number"
+                placeholder="Discount Value"
+                value={couponForm.discount}
+                onChange={(e) => setCouponForm({...couponForm, discount: e.target.value})}
+                className="form-input"
+              />
+              <select
+                value={couponForm.type}
+                onChange={(e) => setCouponForm({...couponForm, type: e.target.value})}
+                className="form-select"
+              >
+                <option value="percentage">Percentage (%)</option>
+                <option value="fixed">Fixed Amount (₹)</option>
+              </select>
+              <input
+                type="number"
+                placeholder="Minimum Amount"
+                value={couponForm.minAmount}
+                onChange={(e) => setCouponForm({...couponForm, minAmount: e.target.value})}
+                className="form-input"
+              />
+              <input
+                type="number"
+                placeholder="Max Discount (optional)"
+                value={couponForm.maxDiscount}
+                onChange={(e) => setCouponForm({...couponForm, maxDiscount: e.target.value})}
+                className="form-input"
+              />
+              <input
+                type="date"
+                value={couponForm.expiryDate}
+                onChange={(e) => setCouponForm({...couponForm, expiryDate: e.target.value})}
+                className="form-input"
+              />
+              <div className="form-actions">
+                {editingCoupon ? (
+                  <>
+                    <button onClick={updateCouponHandler} className="update-btn">Update Coupon</button>
+                    <button onClick={() => { setEditingCoupon(null); setCouponForm({ code: "", discount: "", type: "percentage", minAmount: "", maxDiscount: "", expiryDate: "", isActive: true }); }} className="cancel-btn">Cancel</button>
+                  </>
+                ) : (
+                  <button onClick={addCoupon} className="add-coupon-btn">Add Coupon</button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="coupons-list">
+            <h3>All Coupons ({coupons.length} total, {coupons.filter(c => c.isActive).length} active)</h3>
+            <div className="coupons-grid">
+              {coupons.map(coupon => (
+                <div key={coupon._id} className={`coupon-card ${!coupon.isActive ? 'inactive' : ''}`}>
+                  <div className="coupon-header">
+                    <h4>{coupon.code}</h4>
+                    <span className={`status-badge ${coupon.isActive ? 'active' : 'inactive'}`}>
+                      {coupon.isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  </div>
+                  <div className="coupon-details">
+                    <p><strong>Discount:</strong> {coupon.type === 'percentage' ? `${coupon.discount}%` : `₹${coupon.discount}`}</p>
+                    <p><strong>Min Amount:</strong> ₹{coupon.minAmount}</p>
+                    {coupon.maxDiscount > 0 && <p><strong>Max Discount:</strong> ₹{coupon.maxDiscount}</p>}
+                    <p><strong>Expires:</strong> {new Date(coupon.expiryDate).toLocaleDateString()}</p>
+                  </div>
+                  <div className="coupon-actions">
+                    <button onClick={() => editCoupon(coupon)} className="edit-coupon-btn">✏️ Edit</button>
+                    <button onClick={() => toggleStatus(coupon._id)} className="toggle-btn">
+                      {coupon.isActive ? '⏸️ Disable' : '▶️ Enable'}
+                    </button>
+                    <button onClick={() => deleteCoupon(coupon._id)} className="delete-coupon-btn">🗑️ Delete</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "delays" && (
+        <div className="admin-content">
+          <div className="section-header">
+            <h2>Bus Delay Management</h2>
+            <p>Update bus delays and notify passengers</p>
+          </div>
+          
+          <div className="bus-controls">
+            <div className="search-filter-row">
+              <div className="search-box">
+                <input
+                  type="text"
+                  placeholder="🔍 Search buses by name, route, or operator..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="search-input"
+                />
+              </div>
+            </div>
+          </div>
+          
+          <div className="delay-grid">
+            {filteredBuses.map(bus => (
+              <div key={bus.id} className="delay-card">
+                <div className="bus-info">
+                  <h4>{bus.name}</h4>
+                  <p>{bus.from} → {bus.to}</p>
+                  <p>Departure: {new Date(bus.departure).toLocaleString()}</p>
+                  <p>Arrival: {new Date(bus.arrival).toLocaleString()}</p>
+                  {bus.delayInfo?.isDelayed && (
+                    <p className="delay-info">⚠️ Delayed by {bus.delayInfo.delayMinutes} min - {bus.delayInfo.reason}</p>
+                  )}
+                </div>
+                <div className="delay-status">
+                  {bus.delayInfo?.isDelayed ? (
+                    <span className="delayed">⚠️ Delayed by {bus.delayInfo.delayMinutes} min</span>
+                  ) : (
+                    <span className="on-time">✅ On Time</span>
+                  )}
+                </div>
+                <div className="delay-actions">
+                  <input
+                    type="number"
+                    placeholder="Delay (min)"
+                    className="delay-input"
+                    id={`delay-${bus.id}`}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Reason"
+                    className="reason-input"
+                    id={`reason-${bus.id}`}
+                  />
+                  <button
+                    onClick={async () => {
+                      const delayMinutes = parseInt(document.getElementById(`delay-${bus.id}`).value);
+                      const reason = document.getElementById(`reason-${bus.id}`).value;
+                      if (delayMinutes && reason && delayMinutes > 0 && delayMinutes <= 480 && reason.trim().length >= 3) {
+                        try {
+                          await updateBusDelay(bus.id, delayMinutes, reason);
+                          showNotification(`Updated ${bus.name}: Delayed by ${delayMinutes} min - ${reason}`, "success");
+                          // Clear inputs
+                          document.getElementById(`delay-${bus.id}`).value = '';
+                          document.getElementById(`reason-${bus.id}`).value = '';
+                        } catch (err) {
+                          showNotification(err.response?.data?.message || 'Failed to update delay', 'error');
+                        }
+                      } else {
+                        if (!delayMinutes || delayMinutes <= 0 || delayMinutes > 480) {
+                          showNotification('Delay must be between 1 and 480 minutes', 'warning');
+                        } else if (!reason || reason.trim().length < 3) {
+                          showNotification('Reason must be at least 3 characters', 'warning');
+                        } else {
+                          showNotification('Please enter valid delay minutes and reason', 'warning');
+                        }
+                      }
+                    }}
+                    className="update-delay-btn"
+                  >
+                    Update Delay
+                  </button>
+                  {bus.delayInfo?.isDelayed && (
+                    <button
+                      onClick={async () => {
+                        try {
+                          await clearBusDelay(bus.id);
+                          showNotification(`Cleared delay for ${bus.name}. Bus is now on time.`, "success");
+                        } catch (err) {
+                          showNotification(err.response?.data?.message || 'Failed to clear delay', 'error');
+                        }
+                      }}
+                      className="clear-delay-btn"
+                    >
+                      Clear Delay
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
 
       {activeTab === "bookings" && (
         <div className="admin-content">
-          <h2>All Bookings</h2>
-          <div className="booking-stats">
-            <div className="stat-card">
-              <h3>Total Bookings</h3>
-              <p>{bookings.length}</p>
-            </div>
-            <div className="stat-card">
-              <h3>Total Revenue</h3>
-              <p>₹{bookings.reduce((sum, b) => sum + b.payment.finalAmount, 0)}</p>
-            </div>
-            <div className="stat-card">
-              <h3>Active Buses</h3>
-              <p>{adminBuses.length}</p>
+          <div className="section-header">
+            <h2>All Bookings</h2>
+            <div className="booking-header-actions">
+              <span className="booking-count">{bookings.length} total bookings</span>
+              <button 
+                onClick={() => {
+                  setPopup({
+                    show: true,
+                    title: "Reset All Bookings",
+                    message: "This will permanently delete all booking records and reset bus availability. This action cannot be undone.",
+                    type: "warning",
+                    onConfirm: async () => {
+                      try {
+                        await clearAllBookings();
+                        showNotification('All bookings cleared and bus seats reset successfully', 'success');
+                        setPopup({ show: false, message: "", type: "" });
+                      } catch (err) {
+                        showNotification(err.message, 'error');
+                        setPopup({ show: false, message: "", type: "" });
+                      }
+                    }
+                  });
+                }}
+                className="clear-bookings-btn"
+                title="Reset all bookings and restore full bus availability"
+              >
+                🔄 Reset All Bookings
+              </button>
             </div>
           </div>
-
-          <div className="admin-bookings">
-            {bookings.length > 0 ? bookings.map(booking => (
-              <div key={booking.id} className="admin-booking-card">
-                <div className="booking-summary">
-                  <h4>Booking ID: {booking.id}</h4>
-                  <div className="booking-details-grid">
-                    <div className="detail-section">
-                      <h5>Route & Travel</h5>
-                      <p><strong>Route:</strong> {booking.busDetails.from} → {booking.busDetails.to}</p>
-                      <p><strong>Bus:</strong> {booking.busDetails.name} ({booking.busDetails.busNumber})</p>
-                      <p><strong>Date:</strong> {new Date(booking.busDetails.departure).toLocaleDateString()}</p>
-                      <p><strong>Time:</strong> {new Date(booking.busDetails.departure).toLocaleTimeString()}</p>
-                      <p><strong>Seats:</strong> {booking.seats.join(", ")}</p>
-                    </div>
-                    <div className="detail-section">
-                      <h5>Customer Details</h5>
-                      <p><strong>Name:</strong> {booking.user.name}</p>
-                      <p><strong>Email:</strong> {booking.user.email}</p>
-                      <p><strong>Booked:</strong> {new Date(booking.createdAt).toLocaleString()}</p>
-                    </div>
-                    <div className="detail-section">
-                      <h5>Payment Details</h5>
-                      <p><strong>Total:</strong> ₹{booking.payment.totalAmount}</p>
-                      <p><strong>Discount:</strong> ₹{booking.payment.discount}</p>
-                      <p><strong>Final:</strong> ₹{booking.payment.finalAmount}</p>
-                      <p><strong>Status:</strong> {booking.payment.status}</p>
-                    </div>
+          
+          {bookings.length > 0 ? (
+            <div className="bookings-grid">
+              {bookings.map(booking => (
+                <div key={booking.id} className={`booking-card ${booking.status?.toLowerCase() === 'cancelled' ? 'cancelled' : ''} ${(() => {
+                  const departureTime = new Date(booking.busDetails?.departure || booking.bus?.departure);
+                  const bookingTime = new Date(booking.createdAt);
+                  return bookingTime >= departureTime ? 'invalid-booking' : '';
+                })()}`}>
+                  <div className="booking-header">
+                    <h4>#{booking.id?.slice(-8)}</h4>
+                    <span className={`status ${(() => {
+                      if (booking.status?.toLowerCase() === 'cancelled') return 'cancelled';
+                      const departureTime = new Date(booking.busDetails?.departure || booking.bus?.departure);
+                      const bookingTime = new Date(booking.createdAt);
+                      const arrivalTime = new Date(booking.busDetails?.arrival || booking.bus?.arrival);
+                      const now = new Date();
+                      
+                      // Invalid booking: booked after departure
+                      if (bookingTime >= departureTime) return 'invalid';
+                      
+                      // Valid completed travel
+                      if (arrivalTime < now) return 'completed';
+                      return 'confirmed';
+                    })()}`}>
+                      {(() => {
+                        if (booking.status?.toLowerCase() === 'cancelled') return 'Cancelled';
+                        const departureTime = new Date(booking.busDetails?.departure || booking.bus?.departure);
+                        const bookingTime = new Date(booking.createdAt);
+                        const arrivalTime = new Date(booking.busDetails?.arrival || booking.bus?.arrival);
+                        const now = new Date();
+                        
+                        // Invalid booking: booked after departure
+                        if (bookingTime >= departureTime) return '❌ Invalid Booking';
+                        
+                        // Valid completed travel
+                        if (arrivalTime < now) return 'Travel Successful';
+                        return 'Confirmed';
+                      })()}
+                    </span>
+                  </div>
+                  <div className="booking-info">
+                    <p><strong>Travel Name:</strong> {booking.busDetails?.name || booking.bus?.name || 'N/A'}</p>
+                    <p><strong>Route:</strong> {booking.busDetails?.from || booking.bus?.from || 'N/A'} → {booking.busDetails?.to || booking.bus?.to || 'N/A'}</p>
+                    <p><strong>Operator:</strong> {booking.busDetails?.operator || booking.bus?.operator || 'N/A'}</p>
+                    <p><strong>Bus Number:</strong> {booking.busDetails?.busNumber || booking.bus?.busNumber || 'N/A'}</p>
+                    <p><strong>Customer:</strong> {booking.user?.name}</p>
+                    <p><strong>Email:</strong> {booking.user?.email}</p>
+                    <p><strong>Seats:</strong> {booking.seats?.join(", ")}</p>
+                    <p><strong>Amount:</strong> ₹{booking.payment?.finalAmount}</p>
+                    <p><strong>Departure:</strong> {booking.busDetails?.departure ? new Date(booking.busDetails.departure).toLocaleString() : booking.bus?.departure ? new Date(booking.bus.departure).toLocaleString() : 'N/A'}</p>
+                    <p><strong>Booked on:</strong> {new Date(booking.createdAt).toLocaleDateString()}</p>
                   </div>
                 </div>
-                <div className="booking-admin-actions">
-                  <span className={`status ${booking.status.toLowerCase()}`}>{booking.status}</span>
-                </div>
-              </div>
-            )) : (
-              <div className="no-bookings">
-                <p>No bookings found</p>
-              </div>
-            )}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-state">
+              <h3>No bookings found</h3>
+              <p>Bookings will appear here when customers make reservations</p>
+            </div>
+          )}
         </div>
       )}
 
-      {activeTab === "coupons" && (
+      {activeTab === "support" && (
         <div className="admin-content">
-          <h2>Coupon Management</h2>
-          <button className="btn-primary">Add New Coupon</button>
-          <div className="add-coupon-form">
-            <h4>Add New Coupon</h4>
-            <div className="coupon-form-grid">
-              <input type="text" placeholder="Coupon Code (e.g., SAVE20)" />
-              <input type="number" placeholder="Discount Value" />
-              <select>
-                <option value="percentage">Percentage</option>
-                <option value="fixed">Fixed Amount</option>
-              </select>
-              <input type="number" placeholder="Minimum Amount" />
-              <button className="btn-primary">Add Coupon</button>
-            </div>
+          <div className="section-header">
+            <h2>Support Tickets</h2>
+            <span className="ticket-count">{contacts.length} total tickets</span>
           </div>
-
-          <div className="coupon-list">
-            <div className="coupon-card">
-              <h3>FIRST10</h3>
-              <p>10% off on first booking</p>
-              <span className="coupon-status active">Active</span>
-              <button className="btn-delete">Delete</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === "help" && (
-        <div className="admin-content">
-          <h2>Help Tickets</h2>
-          <div className="help-tickets">
-            {helpTickets.map(ticket => (
-              <div key={ticket.id} className="ticket-card">
-                <h4>{ticket.subject}</h4>
-                <p>{ticket.message}</p>
-                <span className={`status ${ticket.status}`}>{ticket.status}</span>
-                <button onClick={() => updateTicketStatus(ticket.id, 'resolved')}>Resolve</button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {activeTab === "history" && (
-        <div className="admin-content">
-          <h2>Booking History</h2>
-          <p>Historical booking data will be displayed here.</p>
-        </div>
-      )}
-
-      {activeTab === "tracking" && (
-        <div className="admin-content">
-          <h2>Bus Tracking</h2>
-          <p>Real-time bus tracking information.</p>
-        </div>
-      )}
-
-      {activeTab === "settings" && (
-        <div className="admin-content">
-          <h2>System Settings</h2>
-          <p>System configuration options.</p>
-        </div>
-      )}
-    </div>
-  );
-
-  activeTab === "help" && (
-    <div className="admin-content">
-      <h2>Help & Support Tickets</h2>
-      {helpTickets.length > 0 ? (
-        <div className="tickets-list">
-          {helpTickets.map(ticket => (
-            <div key={ticket.id} className="ticket-card">
-              <div className="ticket-header">
-                <div className="ticket-info">
-                  <h3>{ticket.subject}</h3>
-                  <span className={`ticket-type ${ticket.type}`}>{ticket.type}</span>
+          
+          {loadingContacts ? (
+            <LoadingSpinner />
+          ) : contacts.length > 0 ? (
+            <div className="tickets-grid">
+              {contacts.map(contact => (
+                <div key={contact._id} className={`ticket-card ${contact.status.toLowerCase()}`}>
+                  <div className="ticket-header">
+                    <h4>#{contact._id.slice(-8)}</h4>
+                    <span className={`status ${contact.status.toLowerCase()}`}>
+                      {contact.status}
+                    </span>
+                  </div>
+                  <div className="ticket-info">
+                    <p><strong>Subject:</strong> {contact.subject}</p>
+                    <p><strong>From:</strong> {contact.name} ({contact.email})</p>
+                    <p><strong>User:</strong> {contact.userId?.name || 'Guest'}</p>
+                    <p><strong>Message:</strong> {contact.message}</p>
+                    <p><strong>Submitted:</strong> {new Date(contact.createdAt).toLocaleString()}</p>
+                    {contact.adminResponse && (
+                      <div className="admin-response">
+                        <strong>Admin Response:</strong>
+                        <p>{contact.adminResponse}</p>
+                        <small>Responded by {contact.respondedBy?.name} on {new Date(contact.respondedAt).toLocaleString()}</small>
+                      </div>
+                    )}
+                  </div>
+                  <div className="ticket-actions">
+                    <select
+                      value={contact.status}
+                      onChange={(e) => updateContactStatus(contact._id, e.target.value)}
+                      className="status-select"
+                    >
+                      <option value="Open">Open</option>
+                      <option value="In Progress">In Progress</option>
+                      <option value="Resolved">Resolved</option>
+                    </select>
+                    <button
+                      onClick={() => {
+                        const response = prompt('Enter your response to the customer:');
+                        if (response && response.trim()) {
+                          updateContactStatus(contact._id, 'Resolved', response.trim());
+                        }
+                      }}
+                      className="respond-btn"
+                    >
+                      💬 Respond
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (window.confirm('Delete this support ticket?')) {
+                          deleteContact(contact._id);
+                        }
+                      }}
+                      className="delete-btn"
+                    >
+                      🗑️ Delete
+                    </button>
+                  </div>
                 </div>
-                <div className="ticket-status">
-                  <select
-                    value={ticket.status}
-                    onChange={(e) => updateTicketStatus(ticket.id, e.target.value)}
-                    className="status-select"
-                  >
-                    <option value="Open">Open</option>
-                    <option value="In Progress">In Progress</option>
-                    <option value="Resolved">Resolved</option>
-                    <option value="Closed">Closed</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="ticket-details">
-                <div className="customer-info">
-                  <p><strong>Customer:</strong> {ticket.name}</p>
-                  <p><strong>Email:</strong> {ticket.email}</p>
-                  <p><strong>Date:</strong> {new Date(ticket.createdAt).toLocaleDateString()}</p>
-                </div>
-
-                <div className="ticket-message">
-                  <p><strong>Message:</strong></p>
-                  <p>{ticket.message}</p>
-                </div>
-              </div>
+              ))}
             </div>
-          ))}
-        </div>
-      ) : (
-        <div className="no-tickets">
-          <p>No help tickets submitted yet.</p>
+          ) : (
+            <div className="empty-state">
+              <h3>No support tickets</h3>
+              <p>Support tickets will appear here when users submit requests</p>
+            </div>
+          )}
         </div>
       )}
-    </div>
-  )
-}
-
-{
-  activeTab === "history" && (
-    <div className="admin-content">
-      <div className="content-header">
-        <h2>All Booking History</h2>
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <button
-            className="btn-delete"
-            onClick={() => {
-              if (window.confirm("Are you sure you want to clear all booking history? This action cannot be undone.")) {
-                clearBookingHistory();
-              }
-            }}
-          >
-            Clear History
-          </button>
-          <button
-            className="btn-primary"
-            onClick={() => {
-              if (window.confirm("Refresh bus data? This will reload all buses from the latest data.")) {
-                refreshBusData();
-              }
-            }}
-          >
-            Refresh Bus Data
-          </button>
+      
+      {popup.show && (
+        <MessagePopup
+          message={popup.message}
+          type={popup.type}
+          onClose={() => setPopup({ show: false, message: "", type: "" })}
+        />
+      )}
+      
+      {notification.show && (
+        <div className={`notification ${notification.type}`} style={{
+          position: 'fixed',
+          top: '20px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          padding: '15px 20px',
+          borderRadius: '8px',
+          color: 'white',
+          fontWeight: '500',
+          zIndex: '1000',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
+        }}>
+          <span>{notification.message}</span>
+          <button onClick={() => setNotification({ show: false, message: "", type: "info" })} className="close-btn">×</button>
         </div>
-      </div>
-      <div className="admin-bookings">
-        {bookings.length > 0 ? bookings.map(booking => (
-          <div key={booking.id} className="admin-booking-card">
-            <div className="booking-summary">
-              <h4>{booking.busDetails.from} → {booking.busDetails.to}</h4>
-              <p>Customer: {booking.user.name} ({booking.user.email})</p>
-              <p>Bus: {booking.busDetails.name} • Seats: {booking.seats.join(", ")}</p>
-              <p>Amount: ₹{booking.payment.finalAmount}</p>
-              <small>Booked: {new Date(booking.createdAt).toLocaleString()}</small>
-            </div>
-            <div className="booking-admin-actions">
-              <span className={`status ${booking.status.toLowerCase()}`}>{booking.status}</span>
-            </div>
-          </div>
-        )) : (
-          <div className="no-bookings">
-            <p>No booking history available</p>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-{
-  activeTab === "tracking" && (
-    <div className="admin-content">
-      <h2>Bus Tracking & Delay Management</h2>
-
-      {/* Delay Management Form */}
-      <div className="delay-management">
-        <h3>Update Bus Status</h3>
-        <div className="delay-form">
-          <select
-            value={delayForm.busId}
-            onChange={(e) => setDelayForm({ ...delayForm, busId: e.target.value })}
-          >
-            <option value="">Select Bus</option>
-            {adminBuses.map(bus => (
-              <option key={bus.id} value={bus.id}>
-                {bus.name} - {bus.from} → {bus.to}
-              </option>
-            ))}
-          </select>
-          <input
-            type="number"
-            placeholder="Delay in minutes (0 for on-time)"
-            value={delayForm.delayMinutes}
-            onChange={(e) => setDelayForm({ ...delayForm, delayMinutes: e.target.value })}
-          />
-          <button
-            className="btn-primary"
-            onClick={() => {
-              if (delayForm.busId && delayForm.delayMinutes !== "") {
-                const delayMinutes = parseInt(delayForm.delayMinutes);
-                const newStatus = delayMinutes > 0 ? `Delayed by ${delayMinutes} mins` : "On Time";
-                editBus(delayForm.busId, { status: newStatus });
-                setDelayForm({ busId: "", delayMinutes: "" });
-              }
-            }}
-          >
-            Update Status
-          </button>
-        </div>
-      </div>
-
-      <div className="tracking-grid">
-        {adminBuses.map(bus => {
-          const delayMatch = bus.status?.match(/Delayed by (\\d+) mins/);
-          const delayMinutes = delayMatch ? parseInt(delayMatch[1]) : 0;
-          const originalArrival = new Date(bus.arrival);
-          const newArrival = new Date(originalArrival.getTime() + delayMinutes * 60000);
-
-          return (
-            <div key={bus.id} className="tracking-card">
-              <div className="bus-tracking-info">
-                <h4>{bus.name}</h4>
-                <p><strong>Route:</strong> {bus.from} → {bus.to}</p>
-                <p><strong>Bus No:</strong> {bus.busNumber}</p>
-                <p><strong>Scheduled Departure:</strong> {new Date(bus.departure).toLocaleTimeString()}</p>
-                <p><strong>Scheduled Arrival:</strong> {originalArrival.toLocaleTimeString()}</p>
-                {delayMinutes > 0 && (
-                  <p><strong>New Arrival:</strong> <span className="delayed-time">{newArrival.toLocaleTimeString()}</span></p>
-                )}
-              </div>
-              <div className="tracking-status">
-                <span className={`track-status ${bus.status?.includes('Delayed') ? 'delayed' : 'ontime'}`}>
-                  {bus.status || 'On Time'}
-                </span>
-                <button
-                  className="track-live-btn"
-                  onClick={() => window.open(`https://maps.google.com/maps?q=${bus.from}+to+${bus.to}+bus+route`, '_blank')}
-                >
-                  Live Track
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  )
-}
-
-{
-  activeTab === "settings" && (
-    <div className="admin-content">
-      <h2>Admin Settings</h2>
-      <div className="settings-grid">
-        <div className="setting-card">
-          <h3>Language & Region</h3>
-          <div className="setting-item">
-            <label>Language</label>
-            <select defaultValue="en">
-              <option value="en">English</option>
-            </select>
-          </div>
-          <div className="setting-item">
-            <label>Currency</label>
-            <select defaultValue="inr">
-              <option value="inr">Indian Rupee (₹)</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="setting-card">
-          <h3>Payment Settings</h3>
-          <div className="setting-item">
-            <label>Bank Account Number</label>
-            <input type="text" placeholder="Enter bank account number" />
-          </div>
-          <div className="setting-item">
-            <label>IFSC Code</label>
-            <input type="text" placeholder="Enter IFSC code" />
-          </div>
-          <div className="setting-item">
-            <label>UPI ID</label>
-            <input type="text" placeholder="Enter UPI ID" />
-          </div>
-        </div>
-
-        <div className="setting-card">
-          <h3>Business Settings</h3>
-          <div className="setting-item">
-            <label>Company Name</label>
-            <input type="text" defaultValue="BookMySeat" />
-          </div>
-          <div className="setting-item">
-            <label>Support Email</label>
-            <input type="email" defaultValue="support@bookmyseat.com" />
-          </div>
-          <div className="setting-item">
-            <label>Commission Rate (%)</label>
-            <input type="number" defaultValue="5" min="0" max="20" />
-          </div>
-        </div>
-
-        <div className="setting-card">
-          <h3>Notification Settings</h3>
-          <div className="setting-item">
-            <label className="checkbox-label">
-              <input type="checkbox" defaultChecked />
-              Email notifications for new bookings
-            </label>
-          </div>
-          <div className="setting-item">
-            <label className="checkbox-label">
-              <input type="checkbox" defaultChecked />
-              SMS alerts for cancellations
-            </label>
-          </div>
-          <div className="setting-item">
-            <label className="checkbox-label">
-              <input type="checkbox" />
-              Daily revenue reports
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <div className="settings-actions">
-        <button className="btn-primary">Save Settings</button>
-        <button className="btn-secondary">Reset to Default</button>
-      </div>
+      )}
+      
+      <ScrollToTop />
     </div>
   );
 }

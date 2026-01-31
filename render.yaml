@@ -1,0 +1,17 @@
+version: "1"
+services:
+  - type: web
+    name: bookmyseat-server
+    env: node
+    plan: free
+    buildCommand: cd server && npm install
+    startCommand: cd server && npm start
+    envVars:
+      - key: MONGO_URI
+        value: mongodb+srv://dharshanas2024csbs_db_user:dharshana@cluster0.faq1ant.mongodb.net/bus_tbooking?retryWrites=true&w=majority&appName=Cluster0
+      - key: PORT
+        value: 5000
+      - key: JWT_SECRET
+        value: bookmyseat-production-secret-2026
+      - key: NODE_ENV
+        value: production

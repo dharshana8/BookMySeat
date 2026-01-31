@@ -46,120 +46,95 @@ export default function BusCard({ bus }) {
 
   return (
     <div className="bus-card">
-      {bus.imageUrl && (
-        <div className="bus-image">
-          <img src={bus.imageUrl} alt={bus.name} />
-        </div>
-      )}
-      <div className="bus-header">
-        <div className="bus-name">
-          <h3>{bus.name}</h3>
-          <span className="bus-type">{bus.type}</span>
-        </div>
-        <div className="bus-rating">
-          <span className="rating">★ {bus.rating}</span>
-        </div>
+      <div className="bus-image">
+        <img 
+          src={bus.imageUrl || "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=300&h=200&fit=crop"} 
+          alt={bus.name} 
+        />
+        <div className="bus-type-overlay">{bus.type}</div>
       </div>
-
-      <div className="bus-route">
-        <div className="route-time">
-          <div className="departure">
-            <span className="time">{formatTime(bus.departure)}</span>
-            <span className="city">{bus.from}</span>
-          </div>
-          <div className="duration">
-            <div className="duration-line"></div>
-            <span>{calculateDuration(bus.departure, bus.arrival)}</span>
-            {bus.status?.includes('Delayed') && (
-              <div className="delay-alert">
-                <span className="delay-icon">⚠️</span>
-                <span className="delay-text">{bus.status}</span>
-              </div>
-            )}
-          </div>
-          <div className="arrival">
-            <span className="time">{formatTime(bus.arrival)}</span>
-            {bus.status?.includes('Delayed') && (
-              <span className="delayed-time">
-                (Now: {formatTime(getDelayedTime(bus.arrival, bus.status))})
-              </span>
-            )}
-            <span className="city">{bus.to}</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="bus-details">
-        <div className="bus-info">
-          <div className="info-item">
-            <span className="label">Operator:</span>
-            <span>{bus.operator}</span>
-          </div>
-          <div className="info-item">
-            <span className="label">Bus No:</span>
-            <span>{bus.busNumber}</span>
-          </div>
-          <div className="info-item">
-            <span className="label">Seats:</span>
-            <span>{bus.availableSeats}/{bus.totalSeats} available</span>
-          </div>
-          <div className="info-item">
-            <span className="label">Status:</span>
-            <span className={`status ${bus.status?.includes('Delayed') ? 'delayed' : 'ontime'}`}>
-              {bus.status || 'On Time'}
-            </span>
-          </div>
-        </div>
-
-        {bus.checkpoints && (
-          <div className="checkpoints">
-            <span className="checkpoints-label">Route:</span>
-            <div className="checkpoints-list">
-              {bus.checkpoints.map((checkpoint, index) => (
-                <div key={index} className="checkpoint">
-                  <span className="checkpoint-time">{checkpoint.time}</span>
-                  <span className="checkpoint-name">{checkpoint.name}</span>
-                  {checkpoint.type === 'stop' && <span className="stop-indicator">•</span>}
-                </div>
-              ))}
+      
+      <div className="bus-main-content">
+        <div className="bus-header">
+          <div className="bus-title">
+            <h3>{bus.name}</h3>
+            <div className="bus-meta">
+              <span className="operator">🚌 {bus.operator}</span>
+              <span className="bus-number">#{bus.busNumber}</span>
             </div>
           </div>
-        )}
+          <div className="bus-rating">
+            <span className="rating">⭐ {bus.rating.toFixed(1)}</span>
+          </div>
+        </div>
 
-        <div className="amenities">
-          <span className="amenities-label">Amenities:</span>
-          <div className="amenities-list">
+        <div className="route-section">
+          <div className="route-time">
+            <div className="departure">
+              <div className="time">{formatTime(bus.departure)}</div>
+              <div className="city">{bus.from}</div>
+            </div>
+            
+            <div className="journey-info">
+              <div className="duration-line">
+                <div className="line"></div>
+                <div className="duration">{calculateDuration(bus.departure, bus.arrival)}</div>
+              </div>
+              {bus.status?.includes('Delayed') && (
+                <div className="delay-badge">⚠️ Delayed</div>
+              )}
+            </div>
+            
+            <div className="arrival">
+              <div className="time">{formatTime(bus.arrival)}</div>
+              <div className="city">{bus.to}</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="bus-features">
+          <div className="seats-info">
+            <span className="seats-available">🪑 {bus.availableSeats} seats left</span>
+            <span className="total-seats">of {bus.totalSeats}</span>
+          </div>
+          
+          <div className="amenities">
             {bus.amenities?.slice(0, 4).map((amenity, index) => (
-              <span key={index} className="amenity-tag">{amenity}</span>
+              <span key={index} className="amenity">{amenity}</span>
             ))}
             {bus.amenities?.length > 4 && (
-              <span className="amenity-more">+{bus.amenities.length - 4} more</span>
+              <span className="more-amenities">+{bus.amenities.length - 4} more</span>
             )}
           </div>
         </div>
       </div>
 
-      <div className="bus-footer">
+      <div className="bus-booking">
         <div className="price-section">
-          <span className="price">₹{bus.fare}</span>
-          <span className="per-seat">per seat</span>
-          <div className="duration-info">
-            <small>Duration: {calculateDuration(bus.departure, bus.arrival)}</small>
-          </div>
+          <div className="price">₹{bus.fare}</div>
+          <div className="price-label">per person</div>
         </div>
-        <div className="action-buttons">
-          <button className="track-btn" title="Track Bus" onClick={() => {
-            window.open(`https://maps.google.com/maps?q=${bus.from}+to+${bus.to}+bus+route`, '_blank');
-          }}>
-            📍 Track
-          </button>
+        
+        <div className="booking-actions">
           <button 
-            className="select-seats-btn"
+            className="book-btn"
             onClick={handleSelectSeats}
             disabled={bus.availableSeats === 0}
           >
-            {bus.availableSeats === 0 ? "Sold Out" : "Select Seats"}
+            {bus.availableSeats === 0 ? "Sold Out" : "Book Now"}
           </button>
+          
+          <button className="track-btn" onClick={() => {
+            window.open(`https://maps.google.com/maps?q=${bus.from}+to+${bus.to}+bus+route`, '_blank');
+          }}>
+            📍 Live Track
+          </button>
+        </div>
+        
+        <div className="status-badge">
+          <span className={`status ${bus.status?.includes('Delayed') ? 'delayed' : 'ontime'}`}>
+            {bus.status?.includes('Delayed') ? '⚠️ Delayed' : '✅ On Time'}
+          </span>
         </div>
       </div>
     </div>

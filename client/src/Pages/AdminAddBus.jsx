@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBus } from "../context/BusContext";
 import { BUS_TYPES, AMENITIES } from "../data/buses";
+import MessagePopup from "../Components/MessagePopup";
 import "./css/AdminAddBus.css";
 
 export default function AdminAddBus() {
@@ -24,13 +25,15 @@ export default function AdminAddBus() {
     description: ""
   });
   const [error, setError] = useState("");
+  const [popup, setPopup] = useState({ show: false, message: "", type: "" });
+  const [submitting, setSubmitting] = useState(false);
 
   function handleChange(e) {
     const { name, value } = e.target;
-    
+
     // Sanitize input based on field type
     let sanitizedValue = value;
-    
+
     if (name === 'fare' || name === 'totalSeats') {
       // Only allow positive numbers
       sanitizedValue = value.replace(/[^0-9]/g, '');
@@ -45,7 +48,7 @@ export default function AdminAddBus() {
       // Remove dangerous characters but allow more length
       sanitizedValue = value.replace(/[<>"'&]/g, '').substring(0, 500);
     }
-    
+
     setForm({ ...form, [name]: sanitizedValue });
   }
 
@@ -56,52 +59,59 @@ export default function AdminAddBus() {
     setForm({ ...form, amenities: updatedAmenities });
   }
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     setError("");
-    
+    setSubmitting(true);
+
     // Comprehensive validation
     if (!form.name || !form.from || !form.to || !form.departure || !form.arrival || !form.fare || !form.totalSeats) {
       setError("Please fill all required fields.");
+      setSubmitting(false);
       return;
     }
-    
+
     // Validate numeric fields
     const fare = parseInt(form.fare);
     const totalSeats = parseInt(form.totalSeats);
-    
+
     if (isNaN(fare) || fare <= 0 || fare > 10000) {
       setError("Fare must be a valid number between 1 and 10000.");
+      setSubmitting(false);
       return;
     }
-    
+
     if (isNaN(totalSeats) || totalSeats <= 0 || totalSeats > 100) {
       setError("Total seats must be a valid number between 1 and 100.");
+      setSubmitting(false);
       return;
     }
-    
+
     // Validate string lengths
     if (form.name.length < 3 || form.from.length < 2 || form.to.length < 2) {
       setError("Bus name must be at least 3 characters, and locations at least 2 characters.");
+      setSubmitting(false);
       return;
     }
-    
+
     // Validate departure time is not in the past
     const departureTime = new Date(form.departure);
     const now = new Date();
-    
+
     if (departureTime <= now) {
       setError("Departure time cannot be in the past. Please select a future date and time.");
+      setSubmitting(false);
       return;
     }
-    
+
     // Validate arrival is after departure
     const arrivalTime = new Date(form.arrival);
     if (arrivalTime <= departureTime) {
       setError("Arrival time must be after departure time.");
+      setSubmitting(false);
       return;
     }
-    
+
     try {
       const busData = {
         ...form,
@@ -114,12 +124,14 @@ export default function AdminAddBus() {
         status: "On Time"
       };
       delete busData.image; // Remove the image field
-      
-      addBus(busData);
-      alert("Bus added successfully!");
-      navigate("/admin");
+
+      const result = await addBus(busData);
+      setPopup({ show: true, message: result.message, type: "success" });
+      setTimeout(() => navigate("/admin"), 1500);
     } catch (err) {
-      setError("Failed to add bus. Please try again.");
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -136,8 +148,9 @@ export default function AdminAddBus() {
         <form className="bus-form" onSubmit={submit}>
           <div className="form-grid">
             <div className="form-group">
-              <label>Bus Name *</label>
+              <label htmlFor="busName">Bus Name *</label>
               <input
+                id="busName"
                 name="name"
                 value={form.name}
                 onChange={handleChange}
@@ -147,8 +160,9 @@ export default function AdminAddBus() {
             </div>
 
             <div className="form-group">
-              <label>Operator *</label>
+              <label htmlFor="operator">Operator *</label>
               <input
+                id="operator"
                 name="operator"
                 value={form.operator}
                 onChange={handleChange}
@@ -158,8 +172,9 @@ export default function AdminAddBus() {
             </div>
 
             <div className="form-group">
-              <label>Bus Number *</label>
+              <label htmlFor="busNumber">Bus Number *</label>
               <input
+                id="busNumber"
                 name="busNumber"
                 value={form.busNumber}
                 onChange={handleChange}
@@ -169,8 +184,8 @@ export default function AdminAddBus() {
             </div>
 
             <div className="form-group">
-              <label>Bus Type *</label>
-              <select name="type" value={form.type} onChange={handleChange}>
+              <label htmlFor="busType">Bus Type *</label>
+              <select id="busType" name="type" value={form.type} onChange={handleChange}>
                 {BUS_TYPES.map(type => (
                   <option key={type} value={type}>{type}</option>
                 ))}
@@ -178,8 +193,9 @@ export default function AdminAddBus() {
             </div>
 
             <div className="form-group">
-              <label>From *</label>
+              <label htmlFor="fromCity">From *</label>
               <input
+                id="fromCity"
                 name="from"
                 value={form.from}
                 onChange={handleChange}
@@ -189,8 +205,9 @@ export default function AdminAddBus() {
             </div>
 
             <div className="form-group">
-              <label>To *</label>
+              <label htmlFor="toCity">To *</label>
               <input
+                id="toCity"
                 name="to"
                 value={form.to}
                 onChange={handleChange}
@@ -200,8 +217,9 @@ export default function AdminAddBus() {
             </div>
 
             <div className="form-group">
-              <label>Departure *</label>
+              <label htmlFor="departure">Departure *</label>
               <input
+                id="departure"
                 name="departure"
                 type="datetime-local"
                 value={form.departure}
@@ -211,8 +229,9 @@ export default function AdminAddBus() {
             </div>
 
             <div className="form-group">
-              <label>Arrival *</label>
+              <label htmlFor="arrival">Arrival *</label>
               <input
+                id="arrival"
                 name="arrival"
                 type="datetime-local"
                 value={form.arrival}
@@ -222,8 +241,9 @@ export default function AdminAddBus() {
             </div>
 
             <div className="form-group">
-              <label>Fare (₹) *</label>
+              <label htmlFor="fare">Fare (₹) *</label>
               <input
+                id="fare"
                 name="fare"
                 type="number"
                 value={form.fare}
@@ -234,8 +254,9 @@ export default function AdminAddBus() {
             </div>
 
             <div className="form-group">
-              <label>Total Seats *</label>
+              <label htmlFor="totalSeats">Total Seats *</label>
               <input
+                id="totalSeats"
                 name="totalSeats"
                 type="number"
                 value={form.totalSeats}
@@ -246,8 +267,8 @@ export default function AdminAddBus() {
             </div>
 
             <div className="form-group">
-              <label>Seat Layout</label>
-              <select name="seatLayout" value={form.seatLayout} onChange={handleChange}>
+              <label htmlFor="seatLayout">Seat Layout</label>
+              <select id="seatLayout" name="seatLayout" value={form.seatLayout} onChange={handleChange}>
                 <option value="1+1">1+1 (Premium)</option>
                 <option value="2+1">2+1 (Sleeper)</option>
                 <option value="2+2">2+2 (Standard)</option>
@@ -256,21 +277,23 @@ export default function AdminAddBus() {
             </div>
 
             <div className="form-group">
-              <label>Bus Image URL (Optional)</label>
+              <label htmlFor="imageUrl">Bus Image URL (Optional)</label>
               <input
+                id="imageUrl"
                 name="image"
                 value={form.image}
                 onChange={handleChange}
                 placeholder="Leave empty for default image"
               />
-              <small style={{color: '#666', fontSize: '12px', marginTop: '4px', display: 'block'}}>
+              <small style={{ color: '#666', fontSize: '12px', marginTop: '4px', display: 'block' }}>
                 Default bus image will be used if left empty
               </small>
             </div>
 
             <div className="form-group full-width">
-              <label>Bus Description</label>
+              <label htmlFor="description">Bus Description</label>
               <textarea
+                id="description"
                 name="description"
                 value={form.description}
                 onChange={handleChange}
@@ -281,19 +304,22 @@ export default function AdminAddBus() {
           </div>
 
           <div className="amenities-section">
-            <label>Amenities</label>
-            <div className="amenities-grid">
-              {AMENITIES.map(amenity => (
-                <label key={amenity} className="checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={form.amenities.includes(amenity)}
-                    onChange={() => handleAmenityChange(amenity)}
-                  />
-                  {amenity}
-                </label>
-              ))}
-            </div>
+            <fieldset>
+              <legend>Amenities</legend>
+              <div className="amenities-grid">
+                {AMENITIES.map(amenity => (
+                  <label key={amenity} className="checkbox-label" htmlFor={`amenity-${amenity.toLowerCase().replace(/\s+/g, '-')}`}>
+                    <input
+                      id={`amenity-${amenity.toLowerCase().replace(/\s+/g, '-')}`}
+                      type="checkbox"
+                      checked={form.amenities.includes(amenity)}
+                      onChange={() => handleAmenityChange(amenity)}
+                    />
+                    {amenity}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </div>
 
           {error && <div className="error-message">{error}</div>}
@@ -302,11 +328,19 @@ export default function AdminAddBus() {
             <button type="button" className="btn-cancel" onClick={() => navigate("/admin")}>
               Cancel
             </button>
-            <button type="submit" className="btn-submit">
-              Add Bus
+            <button type="submit" className="btn-submit" disabled={submitting}>
+              {submitting ? 'Adding Bus...' : 'Add Bus'}
             </button>
           </div>
         </form>
+        
+        {popup.show && (
+          <MessagePopup
+            message={popup.message}
+            type={popup.type}
+            onClose={() => setPopup({ show: false, message: "", type: "" })}
+          />
+        )}
       </div>
     </div>
   );

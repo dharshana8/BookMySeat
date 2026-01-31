@@ -8,7 +8,7 @@ export const COUPONS = [
 function generateDailyBuses() {
   const buses = [];
   const today = new Date();
-  
+
   const defaultRoutes = [
     {
       id: "BUS-001",
@@ -152,21 +152,21 @@ function generateDailyBuses() {
   for (let day = 0; day < 7; day++) {
     const currentDate = new Date(today);
     currentDate.setDate(today.getDate() + day);
-    
-    defaultRoutes.forEach((route, index) => {
+
+    defaultRoutes.forEach((route) => {
       const departureDateTime = new Date(currentDate);
       const [depHour, depMinute] = route.departureTime.split(':');
       departureDateTime.setHours(parseInt(depHour), parseInt(depMinute), 0, 0);
-      
+
       const arrivalDateTime = new Date(departureDateTime);
       const [arrHour, arrMinute] = route.arrivalTime.split(':');
       arrivalDateTime.setHours(parseInt(arrHour), parseInt(arrMinute), 0, 0);
-      
+
       // If arrival is next day
       if (arrivalDateTime <= departureDateTime) {
         arrivalDateTime.setDate(arrivalDateTime.getDate() + 1);
       }
-      
+
       buses.push({
         ...route,
         id: `${route.id}-${day}`,
@@ -183,7 +183,7 @@ function generateDailyBuses() {
       });
     });
   }
-  
+
   return buses;
 }
 
@@ -192,6 +192,6 @@ export const INITIAL_BUSES = generateDailyBuses();
 export const BUS_TYPES = ["AC Sleeper", "AC Semi Sleeper", "Non AC", "Volvo AC", "Multi Axle"];
 
 export const AMENITIES = [
-  "WiFi", "Charging Port", "Blanket", "Pillow", "Water Bottle", 
+  "WiFi", "Charging Port", "Blanket", "Pillow", "Water Bottle",
   "Snacks", "Entertainment", "Reading Light", "GPS Tracking", "CCTV"
 ];

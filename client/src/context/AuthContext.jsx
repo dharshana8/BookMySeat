@@ -1,62 +1,87 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 const AuthContext = createContext();
-export const useAuth = ()=> useContext(AuthContext);
+export const useAuth = () => useContext(AuthContext);
 
 const LS_KEY = "bb_auth_user";
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const API = import.meta.env.PROD 
+  ? 'https://bookmyseat-server-1.onrender.com'
+  : 'http://localhost:5000';
 
-export function AuthProvider({ children }){
-  const [auth, setAuth] = useState(()=> {
-    try { 
-      const stored = localStorage.getItem(LS_KEY);
-      if (!stored) return null;
-      const parsed = JSON.parse(stored);
-      // Validate structure
-      if (parsed && typeof parsed === 'object' && parsed.user && parsed.token) {
-        return parsed;
-      }
-      return null;
-    } catch { 
-      localStorage.removeItem(LS_KEY);
-      return null;
-    }
+export function AuthProvider({ children }) {
+  const [auth, setAuth] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(LS_KEY)) || null } catch { return null }
   });
 
   useEffect(() => { localStorage.setItem(LS_KEY, JSON.stringify(auth)) }, [auth]);
 
-  async function signup({ name, email, password }){
-    // Input validation
-    if (!name || !email || !password) throw new Error('All fields are required');
-    if (typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string') {
-      throw new Error('Invalid input types');
+  useEffect(() => {
+    const verifyToken = async () => {
+      if (auth?.token) {
+        try {
+          await axios.get(`${API}/api/auth/verify`, {
+            headers: { Authorization: `Bearer ${auth.token}` }
+          });
+        } catch (err) {
+          logout();
+        }
+      }
+    };
+    verifyToken();
+  }, []);
+
+  async function signup({ name, email, password }) {
+    try {
+      const res = await axios.post(`${API}/api/auth/signup`, { name, email, password });
+      const authData = { user: res.data.user, token: res.data.token };
+      localStorage.setItem(LS_KEY, JSON.stringify(authData));
+      setAuth(authData);
+      
+      // Force immediate data refresh for new users
+      setTimeout(() => {
+        window.location.reload();
+      }, 100);
+      
+      return res.data.user;
+    } catch (err) {
+      if (err.code === 'NETWORK_ERROR' || !err.response) {
+        throw new Error('Unable to connect to server. Please check your internet connection.');
+      }
+      throw err;
     }
-    if (password.length < 6) throw new Error('Password must be at least 6 characters');
-    
-    const res = await axios.post(`${API}/api/auth/signup`, { name, email, password });
-    localStorage.setItem(LS_KEY, JSON.stringify({ user: res.data.user, token: res.data.token }));
-    setAuth({ user: res.data.user, token: res.data.token });
   }
 
-  async function login({ email, password }){
-    // Input validation
-    if (!email || !password) throw new Error('Email and password are required');
-    if (typeof email !== 'string' || typeof password !== 'string') {
-      throw new Error('Invalid input types');
+  async function login({ email, password }) {
+    try {
+      const res = await axios.post(`${API}/api/auth/login`, { email, password });
+      const authData = { user: res.data.user, token: res.data.token };
+      localStorage.setItem(LS_KEY, JSON.stringify(authData));
+      setAuth(authData);
+      
+      // Force immediate data refresh for returning users
+      setTimeout(() => {
+        window.location.reload();
+      }, 100);
+      
+      return res.data.user;
+    } catch (err) {
+      if (!err.response) {
+        throw new Error('Server connection failed. Please check if server is running.');
+      }
+      throw err;
     }
-    
-    const res = await axios.post(`${API}/api/auth/login`, { email, password });
-    localStorage.setItem(LS_KEY, JSON.stringify({ user: res.data.user, token: res.data.token }));
-    setAuth({ user: res.data.user, token: res.data.token });
   }
 
-  function logout(){
+  function logout() {
     localStorage.removeItem(LS_KEY);
     setAuth(null);
+    // Force navigation to home page after logout
+    window.location.href = '/';
   }
 
-  async function updateProfile(patch){
+  async function updateProfile(patch) {
     // not implemented server-side yet - optimistic local update
     setAuth(prev => ({ ...prev, user: { ...prev.user, ...patch } }));
   }

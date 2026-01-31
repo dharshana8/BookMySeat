@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useCoupon } from "../context/CouponContext";
+import { useBus } from "../context/BusContext";
 import SearchBar from "../Components/SearchBar.jsx";
 import Footer from "../Components/Footer.jsx";
 import "./css/Home.css";
@@ -8,11 +10,34 @@ import "./css/Home.css";
 export default function Home() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { getActiveCoupons } = useCoupon();
+  const { buses, allBuses, fetchBuses } = useBus();
+  const activeCoupons = getActiveCoupons();
+  const [featuredBuses, setFeaturedBuses] = useState([]);
 
   // When search bar sends data -> navigate to search page
   const handleSearch = (data) => {
     navigate("/search", { state: data });
   };
+
+  // Fetch featured buses on component mount
+  useEffect(() => {
+    const loadFeaturedBuses = async () => {
+      try {
+        const allBuses = await fetchBuses({});
+        // Get first 6 buses as featured from all buses (not filtered)
+        setFeaturedBuses(allBuses.slice(0, 6));
+      } catch (err) {
+        console.error('Error loading featured buses:', err);
+      }
+    };
+    loadFeaturedBuses();
+  }, []);
+
+  useEffect(() => {
+    // Use allBuses instead of filtered buses for home page display
+    setFeaturedBuses(allBuses.slice(0, 6));
+  }, [allBuses]);
 
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [selectedCoupon, setSelectedCoupon] = useState("");
@@ -85,27 +110,60 @@ export default function Home() {
         </div>
       </div>
 
+      {/* Available Buses */}
+      <h2 className="section-title">Popular Routes & Available Buses</h2>
+      <div className="buses-grid">
+        {featuredBuses.map(bus => (
+          <div key={bus.id} className="bus-card-home">
+            <div className="bus-route">
+              <h3>{bus.from} → {bus.to}</h3>
+              <span className="bus-type">{bus.type}</span>
+            </div>
+            <div className="bus-details">
+              <p><strong>{bus.name}</strong> by {bus.operator}</p>
+              <div className="bus-timing">
+                <span>Departure: {new Date(bus.departure).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+                <span>Arrival: {new Date(bus.arrival).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+              <div className="bus-info">
+                <span className="fare">₹{bus.fare}</span>
+                <span className="seats">{bus.availableSeats} seats left</span>
+                <span className="rating">★ {bus.rating.toFixed(1)}</span>
+              </div>
+            </div>
+            <button 
+              className="book-btn" 
+              onClick={() => navigate(`/bus/${bus.id}/seats`)}
+            >
+              Book Now
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="see-more-section">
+        <button className="see-more-btn" onClick={() => navigate('/search')}>
+          See More Buses →
+        </button>
+      </div>
+
       {/* Offers */}
-      <h2 className="section-title">Special Offers</h2>
+      <h2 className="section-title">Special Offers ({activeCoupons.length} Active)</h2>
       <div className="offers-grid">
-        <div className="offer-card">
-          <span className="offer-badge">10%</span>
-          <h3>FIRST10 - 10% OFF</h3>
-          <p>Get 10% off on your first booking. Valid on all routes</p>
-          <button className="offer-btn" onClick={() => handleCouponClick("FIRST10")}>Use Code</button>
-        </div>
-        <div className="offer-card">
-          <span className="offer-badge">₹50</span>
-          <h3>SAVE50 - ₹50 OFF</h3>
-          <p>Flat ₹50 off on bookings above ₹300</p>
-          <button className="offer-btn" onClick={() => handleCouponClick("SAVE50")}>Use Code</button>
-        </div>
-        <div className="offer-card">
-          <span className="offer-badge">20%</span>
-          <h3>WEEKEND20 - 20% OFF</h3>
-          <p>Special weekend offer - 20% off on all bookings</p>
-          <button className="offer-btn" onClick={() => handleCouponClick("WEEKEND20")}>Use Code</button>
-        </div>
+        {activeCoupons.map(coupon => (
+          <div key={coupon._id || coupon.id} className="offer-card">
+            <span className="offer-badge">
+              {coupon.type === 'percentage' ? `${coupon.discount}%` : `₹${coupon.discount}`}
+            </span>
+            <h3>{coupon.code} - {coupon.type === 'percentage' ? `${coupon.discount}% OFF` : `₹${coupon.discount} OFF`}</h3>
+            <p>
+              {coupon.type === 'percentage' 
+                ? `Get ${coupon.discount}% off on bookings above ₹${coupon.minAmount}`
+                : `Flat ₹${coupon.discount} off on bookings above ₹${coupon.minAmount}`
+              }
+            </p>
+            <button className="offer-btn" onClick={() => handleCouponClick(coupon.code)}>Use Code</button>
+          </div>
+        ))}
       </div>
 
       <Footer />

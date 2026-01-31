@@ -1,26 +1,51 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "./css/Header.css";
 import { useAuth } from "../context/AuthContext";
+import logoImg from "../assets/bookMySeat.png";
 
 export default function Header(){
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [notification, setNotification] = useState({ show: false, message: "", type: "info" });
+
+  const showNotification = (message, type = "info") => {
+    setNotification({ show: true, message, type });
+    setTimeout(() => setNotification({ show: false, message: "", type: "info" }), 4000);
+  };
 
   return (
     <header className="site-header">
       <div className="container header-row">
+        <div className="nav-controls">
+          <button 
+            onClick={() => navigate(-1)} 
+            className="nav-btn back-btn"
+            title="Go Back"
+          >
+            ← Back
+          </button>
+          <button 
+            onClick={() => navigate(1)} 
+            className="nav-btn forward-btn"
+            title="Go Forward"
+          >
+            Forward →
+          </button>
+        </div>
         <div className="logo">
           <Link to="/">
-            <img src="/src/assets/bookMySeat.png" alt="BusGo" className="logo-img" />
+            <img src={logoImg} alt="BookMySeat" className="logo-img" />
           </Link>
         </div>
         <nav className={`main-nav ${open ? 'open' : ''}`}>
           <Link to="/" onClick={() => setOpen(false)}>Home</Link>
           <Link to="/search" onClick={() => setOpen(false)}>Search</Link>
+          <Link to="/my-account" onClick={() => setOpen(false)}>My Account</Link>
+          <Link to="/support-tickets" onClick={() => setOpen(false)}>Support</Link>
           {user?.role === "admin" && <Link to="/admin" onClick={() => setOpen(false)}>Admin Panel</Link>}
           {user ? (<>
-            <Link to="/my-account" onClick={() => setOpen(false)}>My Account</Link>
             <button className="btn small" onClick={()=>{ logout(); setOpen(false); }}>Logout</button>
           </>) : (<>
             <Link to="/login" onClick={() => setOpen(false)}>Login / Sign Up</Link>
@@ -47,6 +72,12 @@ export default function Header(){
                   👤 My Account
                 </div>
               )}
+              <div className="dropdown-item" onClick={() => {navigate('/support-tickets'); setOpen(false);}}>
+                🎫 Support Tickets
+              </div>
+              <div className="dropdown-item" onClick={() => {navigate('/contact'); setOpen(false);}}>
+                📞 Contact Support
+              </div>
               {user?.role === "admin" && (
                 <div className="dropdown-item" onClick={() => {navigate('/admin'); setOpen(false);}}>
                   ⚙️ Admin Panel
@@ -59,7 +90,7 @@ export default function Header(){
               <div className="dropdown-item" onClick={() => {window.open('mailto:support@bookmyseat.com'); setOpen(false);}}>
                 ✉️ Email Support
               </div>
-              <div className="dropdown-item" onClick={() => {alert('BookMySeat v1.0 - Your trusted travel partner'); setOpen(false);}}>
+              <div className="dropdown-item" onClick={() => {showNotification('BookMySeat v1.0 - Your trusted travel partner', 'info'); setOpen(false);}}>
                 ℹ️ About
               </div>
               {user ? (
@@ -75,6 +106,13 @@ export default function Header(){
           )}
         </div>
       </div>
+      
+      {notification.show && (
+        <div className={`notification ${notification.type}`}>
+          <span>{notification.message}</span>
+          <button onClick={() => setNotification({ show: false, message: "", type: "info" })} className="close-btn">×</button>
+        </div>
+      )}
     </header>
   );
 }

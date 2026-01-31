@@ -1,67 +1,42 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState } from 'react';
 
 const TodoContext = createContext();
-export const useTodo = () => useContext(TodoContext);
 
-const LS_TODOS = "bb_todos";
+export const useTodo = () => {
+  const context = useContext(TodoContext);
+  if (!context) {
+    throw new Error('useTodo must be used within a TodoProvider');
+  }
+  return context;
+};
 
-export function TodoProvider({ children }) {
-  const [todos, setTodos] = useState(() => 
-    JSON.parse(localStorage.getItem(LS_TODOS)) || []
-  );
+export const TodoProvider = ({ children }) => {
+  const [todos, setTodos] = useState([]);
 
-  useEffect(() => {
-    localStorage.setItem(LS_TODOS, JSON.stringify(todos));
-  }, [todos]);
-
-  // Create
-  const addTodo = (userId, text, category = "general") => {
-    const newTodo = {
-      id: Date.now(),
-      userId,
-      text,
-      category,
-      completed: false,
-      createdAt: new Date().toISOString(),
-      priority: "medium"
-    };
-    setTodos(prev => [newTodo, ...prev]);
-    return newTodo;
+  const addTodo = (todo) => {
+    setTodos(prev => [...prev, { ...todo, id: Date.now() }]);
   };
 
-  // Read
-  const getUserTodos = (userId) => {
-    return todos.filter(todo => todo.userId === userId);
+  const removeTodo = (id) => {
+    setTodos(prev => prev.filter(todo => todo.id !== id));
   };
 
-  // Update
   const updateTodo = (id, updates) => {
     setTodos(prev => prev.map(todo => 
       todo.id === id ? { ...todo, ...updates } : todo
     ));
   };
 
-  const toggleTodo = (id) => {
-    setTodos(prev => prev.map(todo => 
-      todo.id === id ? { ...todo, completed: !todo.completed } : todo
-    ));
-  };
-
-  // Delete
-  const deleteTodo = (id) => {
-    setTodos(prev => prev.filter(todo => todo.id !== id));
+  const value = {
+    todos,
+    addTodo,
+    removeTodo,
+    updateTodo
   };
 
   return (
-    <TodoContext.Provider value={{
-      todos,
-      addTodo,
-      getUserTodos,
-      updateTodo,
-      toggleTodo,
-      deleteTodo
-    }}>
+    <TodoContext.Provider value={value}>
       {children}
     </TodoContext.Provider>
   );
-}
+};

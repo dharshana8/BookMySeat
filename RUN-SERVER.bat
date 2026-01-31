@@ -1,0 +1,6 @@
+@echo off
+echo Starting BookMySeat Server...
+cd /d "d:\mernstack_internship1\bus_tbooking\server"
+echo Server starting on port 5000...
+node index.js
+pause

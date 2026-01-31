@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import MessagePopup from "../Components/MessagePopup";
+import { showToast } from "../utils/toast";
 import "./css/Signup.css";
 
 export default function Signup() {
@@ -12,8 +12,8 @@ export default function Signup() {
   });
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [popup, setPopup] = useState({ show: false, message: "", type: "" });
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const { signup } = useAuth();
   const navigate = useNavigate();
 
@@ -39,10 +39,10 @@ export default function Signup() {
     setLoading(true);
     try {
       await signup(form);
-      setPopup({ show: true, message: "Account created successfully! Welcome to BookMySeat!", type: "success" });
-      setTimeout(() => navigate("/account"), 2000);
+      showToast("Account created successfully! Welcome to BookMySeat!", "success");
+      setTimeout(() => navigate("/"), 2000);
     } catch (err) {
-      setPopup({ show: true, message: err?.response?.data?.message || err.message || 'Signup failed', type: "error" });
+      setError(err?.response?.data?.message || err.message || 'Signup failed');
     } finally {
       setLoading(false);
     }
@@ -77,13 +77,22 @@ export default function Signup() {
             />
 
             <label>Password</label>
-            <input
-              name="password"
-              type="password"
-              value={form.password}
-              placeholder="••••••••"
-              onChange={handleChange}
-            />
+            <div className="password-input-container">
+              <input
+                name="password"
+                type={showPassword ? "text" : "password"}
+                value={form.password}
+                placeholder="••••••••"
+                onChange={handleChange}
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? "👁️" : "👁️🗨️"}
+              </button>
+            </div>
 
             {error && <div className="signup-error">{error}</div>}
             {success && <div className="signup-success">{success}</div>}
@@ -103,26 +112,18 @@ export default function Signup() {
         <div className="signup-right">
           <div className="signup-illustration">
             <svg width="240" height="140" viewBox="0 0 220 120" fill="none">
-              <rect x="6" y="30" width="200" height="60" rx="12" fill="#d32f2f"/>
-              <rect x="22" y="40" width="36" height="30" rx="4" fill="#fff" opacity="0.85"/>
-              <rect x="66" y="40" width="36" height="30" rx="4" fill="#fff" opacity="0.85"/>
-              <rect x="110" y="40" width="36" height="30" rx="4" fill="#fff" opacity="0.85"/>
-              <circle cx="46" cy="95" r="10" fill="#2B2B2B"/>
-              <circle cx="164" cy="95" r="10" fill="#2B2B2B"/>
+              <rect x="6" y="30" width="200" height="60" rx="12" fill="#d32f2f" />
+              <rect x="22" y="40" width="36" height="30" rx="4" fill="#fff" opacity="0.85" />
+              <rect x="66" y="40" width="36" height="30" rx="4" fill="#fff" opacity="0.85" />
+              <rect x="110" y="40" width="36" height="30" rx="4" fill="#fff" opacity="0.85" />
+              <circle cx="46" cy="95" r="10" fill="#2B2B2B" />
+              <circle cx="164" cy="95" r="10" fill="#2B2B2B" />
             </svg>
           </div>
           <div className="signup-caption">Safe • Secure • Simple</div>
         </div>
 
       </div>
-      
-      {popup.show && (
-        <MessagePopup 
-          message={popup.message} 
-          type={popup.type} 
-          onClose={() => setPopup({ show: false, message: "", type: "" })} 
-        />
-      )}
     </div>
   );
 }

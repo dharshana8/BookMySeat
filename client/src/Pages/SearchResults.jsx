@@ -15,14 +15,8 @@ export default function SearchResults() {
   const [filters, setFilters] = useState({});
   const [sortBy, setSortBy] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
-  useEffect(() => {
-    if (searchData.from && searchData.to && searchData.date) {
-      performSearch();
-    } else {
-      setBuses([]);
-    }
-  }, [searchData, filters, sortBy]);
 
   useEffect(() => {
     if (location.state) {
@@ -30,12 +24,34 @@ export default function SearchResults() {
     }
   }, [location.state]);
 
-  const performSearch = () => {
+  useEffect(() => {
+    const performSearch = async () => {
+      setLoading(true);
+      try {
+        console.log("Searching with:", { ...searchData, filters, sortBy });
+        const results = await searchBuses({ ...searchData, filters, sortBy });
+        console.log("Search results:", results);
+        setBuses(results);
+      } catch (error) {
+        console.error("Search error:", error);
+        setBuses([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (searchData.from && searchData.to && searchData.date) {
+      performSearch();
+    } else {
+      setBuses([]);
+    }
+  }, [searchData, filters, sortBy, searchBuses]);
+
+  const handleNewSearch = async (data) => {
+    setSearchData(data);
     setLoading(true);
     try {
-      console.log("Searching with:", { ...searchData, filters, sortBy });
-      const results = searchBuses({ ...searchData, filters, sortBy });
-      console.log("Search results:", results);
+      const results = await searchBuses({ ...data, filters, sortBy });
       setBuses(results);
     } catch (error) {
       console.error("Search error:", error);
@@ -43,13 +59,6 @@ export default function SearchResults() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleNewSearch = (data) => {
-    setSearchData(data);
-    // Force immediate search without navigation
-    const results = searchBuses({ ...data, filters, sortBy });
-    setBuses(results);
   };
 
   const handleFilterChange = (newFilters) => {
@@ -68,13 +77,7 @@ export default function SearchResults() {
     });
   };
 
-  const formatTime = (dateString) => {
-    return new Date(dateString).toLocaleTimeString('en-IN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
-  };
+
 
   const calculateDuration = (departure, arrival) => {
     const dep = new Date(departure);
@@ -106,24 +109,16 @@ export default function SearchResults() {
       )}
 
       <div className="search-content">
-        {/* Filters Sidebar - only show when there are search results */}
-        {buses.length > 0 && searchData.from && searchData.to && searchData.date && (
-          <div className="filters-section">
-            <h3>Filter buses</h3>
-            <FilterSideBar onFilterChange={handleFilterChange} />
-          </div>
-        )}
-
-        {/* Results Section */}
-        <div className={`results-section ${buses.length === 0 || !searchData.from || !searchData.to || !searchData.date ? 'full-width' : ''}`}>
+        {/* Results Section - Full Width */}
+        <div className="results-section full-width">
           {/* Results Header */}
           <div className="results-header">
             <div className="results-count">
               <strong>{buses.length} buses found</strong>
             </div>
             <div className="sort-options">
-              <span>Sort by:</span>
-              <select value={sortBy} onChange={handleSortChange} className="sort-select">
+              <label htmlFor="sortSelect">Sort by:</label>
+              <select id="sortSelect" value={sortBy} onChange={handleSortChange} className="sort-select">
                 <option value="">Default</option>
                 <option value="rating_desc">Highest Rating</option>
                 <option value="departure_asc">Earliest Departure</option>
@@ -140,38 +135,55 @@ export default function SearchResults() {
             {loading ? (
               <div className="loading">Searching buses...</div>
             ) : buses.length > 0 ? (
-              buses.map(bus => (
-                <BusCard key={bus.id} bus={bus} />
-              ))
+              <>
+                {(showAll ? buses : buses.slice(0, 20)).map(bus => (
+                  <BusCard key={bus.id} bus={bus} />
+                ))}
+                {buses.length > 20 && !showAll && (
+                  <div className="see-more-section">
+                    <button onClick={() => setShowAll(true)} className="see-more-btn">
+                      See More Buses ({buses.length - 20} more)
+                    </button>
+                  </div>
+                )}
+              </>
             ) : searchData.from && searchData.to && searchData.date ? (
               <div className="no-results">
                 <h3>No buses found for {searchData.from} → {searchData.to}</h3>
                 <p>on {formatDate(searchData.date)}</p>
-                
+
                 {(() => {
                   // Check if there are buses for this route on any date
-                  const routeBuses = availableBuses.filter(bus => 
-                    bus.from.toLowerCase().includes(searchData.from.toLowerCase()) && 
+                  const routeBuses = availableBuses.filter(bus =>
+                    bus.from.toLowerCase().includes(searchData.from.toLowerCase()) &&
                     bus.to.toLowerCase().includes(searchData.to.toLowerCase())
                   );
-                  
+
                   if (routeBuses.length > 0) {
                     return (
                       <div className="alternative-suggestions">
                         <h4>Buses available for {searchData.from} → {searchData.to} on other dates:</h4>
                         <div className="available-routes">
                           {routeBuses.slice(0, 4).map(bus => (
-                            <div key={bus.id} className="route-suggestion-card" onClick={() => {
-                              const busDate = new Date(bus.departure).toISOString().slice(0,10);
-                              setSearchData({from: bus.from, to: bus.to, date: busDate});
-                              const results = searchBuses({from: bus.from, to: bus.to, date: busDate, filters, sortBy});
-                              setBuses(results);
+                            <div key={bus.id} className="route-suggestion-card" onClick={async () => {
+                              const busDate = new Date(bus.departure).toISOString().slice(0, 10);
+                              setSearchData({ from: bus.from, to: bus.to, date: busDate });
+                              setLoading(true);
+                              try {
+                                const results = await searchBuses({ from: bus.from, to: bus.to, date: busDate, filters, sortBy });
+                                setBuses(results);
+                              } catch (error) {
+                                console.error("Search error:", error);
+                                setBuses([]);
+                              } finally {
+                                setLoading(false);
+                              }
                             }}>
                               <h5>{bus.from} → {bus.to}</h5>
                               <p>{bus.name} - {bus.type}</p>
                               <p><strong>Date:</strong> {new Date(bus.departure).toLocaleDateString()}</p>
                               <span className="route-price">₹{bus.fare}</span>
-                              <span className="route-time">{new Date(bus.departure).toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit'})}</span>
+                              <span className="route-time">{new Date(bus.departure).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
                             </div>
                           ))}
                         </div>
@@ -184,8 +196,8 @@ export default function SearchResults() {
                         <div className="route-suggestions">
                           {availableBuses.slice(0, 6).map(bus => (
                             <span key={bus.id} className="route-tag" onClick={() => {
-                              const busDate = new Date(bus.departure).toISOString().slice(0,10);
-                              handleNewSearch({from: bus.from, to: bus.to, date: busDate});
+                              const busDate = new Date(bus.departure).toISOString().slice(0, 10);
+                              handleNewSearch({ from: bus.from, to: bus.to, date: busDate });
                             }}>
                               {bus.from} → {bus.to}
                             </span>
@@ -200,9 +212,9 @@ export default function SearchResults() {
               <div className="popular-routes-section">
                 <h3>Available Buses</h3>
                 <p>Book your journey with our featured buses</p>
-                
+
                 <div className="today-buses">
-                  {availableBuses.slice(0, 6).map(bus => (
+                  {(showAll ? availableBuses : availableBuses.slice(0, 20)).map(bus => (
                     <div key={bus.id} className="bus-showcase">
                       <img src="https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=300&h=200&fit=crop" alt={bus.type} className="bus-image" />
                       <div className="bus-showcase-info">
@@ -214,7 +226,7 @@ export default function SearchResults() {
                         </div>
                         <div className="bus-details-mini">
                           <span className="detail-item">🚌 {bus.operator}</span>
-                          <span className="detail-item">⭐ {bus.rating}</span>
+                          <span className="detail-item">⭐ {bus.rating.toFixed(1)}</span>
                           <span className="detail-item">🪑 {bus.availableSeats}/{bus.totalSeats} seats</span>
                         </div>
                         <div className="amenities-mini">
@@ -233,8 +245,15 @@ export default function SearchResults() {
                     </div>
                   ))}
                 </div>
-                
-                <h3 style={{marginTop: '40px'}}>Popular Routes</h3>
+                {!showAll && availableBuses.length > 20 && (
+                  <div className="see-more-section">
+                    <button onClick={() => setShowAll(true)} className="see-more-btn">
+                      See More Buses ({availableBuses.length - 20} more)
+                    </button>
+                  </div>
+                )}
+
+                <h3 style={{ marginTop: '40px' }}>Popular Routes</h3>
                 <div className="popular-routes-grid">
                   {(() => {
                     const routes = {};
@@ -254,7 +273,7 @@ export default function SearchResults() {
                       }
                     });
                     return Object.values(routes).slice(0, 4).map((route, idx) => (
-                      <div key={idx} className="popular-route-card" onClick={() => handleNewSearch({from: route.from, to: route.to, date: "2025-01-25"})}>
+                      <div key={idx} className="popular-route-card" onClick={() => handleNewSearch({ from: route.from, to: route.to, date: "2026-01-31" })}>
                         <div className="route-info">
                           <h4>{route.from} → {route.to}</h4>
                           <p>Starting from ₹{route.minFare}</p>

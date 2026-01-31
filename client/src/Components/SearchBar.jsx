@@ -6,10 +6,14 @@ import places from "../data/places"; // if you have places.js in data folder
 export default function SearchBar({ onSearch }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [date, setDate] = useState("2025-01-01"); 
+  const [date, setDate] = useState('2026-01-31'); 
   const [fromSuggestions, setFromSuggestions] = useState([]);
   const [toSuggestions, setToSuggestions] = useState([]);
   const [activeField, setActiveField] = useState("");
+
+  React.useEffect(() => {
+    setDate('2026-01-31');
+  }, []);
 
   function handleFromInput(value) {
     setFrom(value);
@@ -77,14 +81,15 @@ export default function SearchBar({ onSearch }) {
     onSearch({ from: from.trim(), to: to.trim(), date });
   }
 
-  // Set minimum date to today
-  const today = new Date().toISOString().split('T')[0];
+  const today = '2026-01-31';
 
   return (
     <div className="searchBar-container">
       {/* FROM */}
       <div className="input-wrapper">
+        <label htmlFor="fromCity" className="sr-only">From City</label>
         <input
+          id="fromCity"
           type="text"
           placeholder="From"
           value={from}
@@ -104,7 +109,9 @@ export default function SearchBar({ onSearch }) {
 
       {/* TO */}
       <div className="input-wrapper">
+        <label htmlFor="toCity" className="sr-only">To City</label>
         <input
+          id="toCity"
           type="text"
           placeholder="To"
           value={to}
@@ -128,7 +135,9 @@ export default function SearchBar({ onSearch }) {
       </button>
 
       {/* DATE */}
+      <label htmlFor="travelDate" className="sr-only">Travel Date</label>
       <input
+        id="travelDate"
         type="date"
         className="date-input"
         value={date}

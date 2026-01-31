@@ -6,7 +6,7 @@ import "./css/AdminBookings.css";
 
 export default function AdminBookings() {
   const { user } = useAuth();
-  const { getAllBookings } = useBus();
+  const { getAllBookings, clearAllBookingsDB } = useBus();
   const navigate = useNavigate();
   const [bookings, setBookings] = useState([]);
   const [filteredBookings, setFilteredBookings] = useState([]);
@@ -19,44 +19,45 @@ export default function AdminBookings() {
       navigate("/login");
       return;
     }
+
+    const loadBookings = async () => {
+      try {
+        const data = await getAllBookings();
+        setBookings(data);
+      } catch (error) {
+        console.error("Error loading bookings:", error);
+        setBookings([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     loadBookings();
-  }, [user, navigate]);
+  }, [user, navigate, getAllBookings]);
 
   useEffect(() => {
+    const filterBookings = () => {
+      let filtered = [...bookings];
+
+      if (filter !== "all") {
+        filtered = filtered.filter(booking => booking.status.toLowerCase() === filter);
+      }
+
+      if (searchTerm) {
+        filtered = filtered.filter(booking =>
+          booking.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          booking.user?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          booking.user?.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          booking.bus?.from?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          booking.bus?.to?.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+      }
+
+      setFilteredBookings(filtered);
+    };
+
     filterBookings();
   }, [bookings, filter, searchTerm]);
-
-  const loadBookings = async () => {
-    try {
-      const data = await getAllBookings();
-      setBookings(data);
-    } catch (error) {
-      console.error("Error loading bookings:", error);
-      setBookings([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const filterBookings = () => {
-    let filtered = [...bookings];
-
-    if (filter !== "all") {
-      filtered = filtered.filter(booking => booking.status.toLowerCase() === filter);
-    }
-
-    if (searchTerm) {
-      filtered = filtered.filter(booking => 
-        booking.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        booking.user?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        booking.user?.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        booking.busDetails?.from?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        booking.busDetails?.to?.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-    }
-
-    setFilteredBookings(filtered);
-  };
 
   const getStatusColor = (status) => {
     switch (status?.toLowerCase()) {
@@ -83,6 +84,30 @@ export default function AdminBookings() {
       <div className="admin-bookings-header">
         <h1>Manage Bookings</h1>
         <p>View and manage all customer bookings</p>
+        <button
+          onClick={async () => {
+            if (window.confirm('WARNING: This will delete ALL booking history for ALL users. This action cannot be undone. Are you sure?')) {
+              try {
+                await clearAllBookingsDB();
+                alert('All bookings have been cleared.');
+                window.location.reload(); // force full reload
+              } catch (e) {
+                alert('Failed to clear bookings');
+              }
+            }
+          }}
+          style={{
+            backgroundColor: '#e74c3c',
+            color: 'white',
+            padding: '8px 16px',
+            border: 'none',
+            borderRadius: '4px',
+            marginTop: '10px',
+            cursor: 'pointer'
+          }}
+        >
+          ⚠️ Clear All History
+        </button>
       </div>
 
       <div className="bookings-controls">
@@ -97,25 +122,25 @@ export default function AdminBookings() {
         </div>
 
         <div className="filter-tabs">
-          <button 
+          <button
             className={filter === "all" ? "filter-tab active" : "filter-tab"}
             onClick={() => setFilter("all")}
           >
             All ({bookings.length})
           </button>
-          <button 
+          <button
             className={filter === "confirmed" ? "filter-tab active" : "filter-tab"}
             onClick={() => setFilter("confirmed")}
           >
             Confirmed ({bookings.filter(b => b.status?.toLowerCase() === 'confirmed').length})
           </button>
-          <button 
+          <button
             className={filter === "pending" ? "filter-tab active" : "filter-tab"}
             onClick={() => setFilter("pending")}
           >
             Pending ({bookings.filter(b => b.status?.toLowerCase() === 'pending').length})
           </button>
-          <button 
+          <button
             className={filter === "cancelled" ? "filter-tab active" : "filter-tab"}
             onClick={() => setFilter("cancelled")}
           >
@@ -127,7 +152,11 @@ export default function AdminBookings() {
       <div className="bookings-stats">
         <div className="stat-card">
           <h3>Total Revenue</h3>
-          <p>{formatCurrency(bookings.reduce((sum, b) => sum + (b.payment?.finalAmount || 0), 0))}</p>
+          <p>{formatCurrency(bookings.filter(b => b.status !== 'Cancelled').reduce((sum, b) => sum + (b.payment?.finalAmount || 0), 0))}</p>
+        </div>
+        <div className="stat-card">
+          <h3>Total Refunds</h3>
+          <p>{formatCurrency(bookings.filter(b => b.status === 'Cancelled').reduce((sum, b) => sum + (b.cancellation?.refundAmount || 0), 0))}</p>
         </div>
         <div className="stat-card">
           <h3>Today's Bookings</h3>
@@ -172,13 +201,13 @@ export default function AdminBookings() {
                   </td>
                   <td>
                     <div className="route-info">
-                      <span className="route">{booking.busDetails?.from || 'N/A'} → {booking.busDetails?.to || 'N/A'}</span>
-                      <div className="bus-info">{booking.busDetails?.name || 'N/A'}</div>
+                      <span className="route">{booking.bus?.from || 'N/A'} → {booking.bus?.to || 'N/A'}</span>
+                      <div className="bus-info">{booking.bus?.name || 'N/A'}</div>
                     </div>
                   </td>
                   <td>
-                    {booking.busDetails?.departure ? 
-                      new Date(booking.busDetails.departure).toLocaleDateString('en-IN') : 'N/A'}
+                    {booking.bus?.departure ?
+                      new Date(booking.bus.departure).toLocaleDateString('en-IN') : 'N/A'}
                   </td>
                   <td>
                     <span className="seats-info">{booking.seats?.join(', ') || 'N/A'}</span>
@@ -192,12 +221,17 @@ export default function AdminBookings() {
                     </div>
                   </td>
                   <td>
-                    <span 
-                      className="status-badge" 
+                    <span
+                      className="status-badge"
                       style={{ backgroundColor: getStatusColor(booking.status) }}
                     >
                       {booking.status || 'Unknown'}
                     </span>
+                    {booking.status === 'Cancelled' && booking.cancellation && (
+                      <div style={{fontSize: '11px', marginTop: '4px', color: '#e74c3c'}}>
+                        Refund: {formatCurrency(booking.cancellation.refundAmount)} ({booking.cancellation.refundPercentage}%)
+                      </div>
+                    )}
                   </td>
                   <td>
                     {new Date(booking.createdAt).toLocaleDateString('en-IN')}
