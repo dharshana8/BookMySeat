@@ -104,15 +104,36 @@ export function BusProvider({ children }) {
     if (filters.type) params.type = filters.type;
     if (filters.minFare) params.minFare = filters.minFare;
     if (filters.maxFare) params.maxFare = filters.maxFare;
+    
+    console.log('Searching buses with params:', params);
+    
     try {
       const res = await axios.get(`${API}/api/buses`, { params });
       let resData = res.data;
+      
+      console.log(`Found ${resData.length} buses for search`);
+      
       if (sortBy === "price_asc") resData.sort((a, b) => a.fare - b.fare);
       if (sortBy === "price_desc") resData.sort((a, b) => b.fare - a.fare);
       if (sortBy === "departure_asc") resData.sort((a, b) => new Date(a.departure) - new Date(b.departure));
       if (sortBy === "rating_desc") resData.sort((a, b) => b.rating - a.rating);
+      
+      // CRITICAL: Update the buses state with search results so seat selection can find them
+      setBuses(prevBuses => {
+        // Merge search results with existing buses, prioritizing search results
+        const searchIds = resData.map(b => b._id?.toString() || b.id?.toString());
+        const filteredPrev = prevBuses.filter(b => {
+          const busId = b._id?.toString() || b.id?.toString();
+          return !searchIds.includes(busId);
+        });
+        return [...resData, ...filteredPrev];
+      });
+      
       return resData;
-    } catch (err) { return [] }
+    } catch (err) { 
+      console.error('Search error:', err);
+      return [];
+    }
   }, []);
 
   async function holdSeats({ busId, seats }) {
@@ -186,11 +207,16 @@ export function BusProvider({ children }) {
   async function clearAllBookings() {
     try {
       if (!token) throw new Error('Not authenticated');
-      await axios.delete(`${API}/api/buses/admin/bookings/clear`, { headers: { Authorization: `Bearer ${token}` } });
+      console.log('Clearing all bookings...');
+      const res = await axios.delete(`${API}/api/buses/admin/bookings/clear`, { 
+        headers: { Authorization: `Bearer ${token}` } 
+      });
+      console.log('Clear response:', res.data);
       setBookings([]);
       setRefreshTrigger(prev => prev + 1);
-      return { success: true, message: 'All bookings cleared successfully' };
+      return { success: true, message: res.data.message || 'All bookings cleared successfully' };
     } catch (err) {
+      console.error('Clear bookings error:', err);
       throw new Error(err.response?.data?.message || 'Failed to clear bookings');
     }
   }
@@ -269,12 +295,15 @@ export function BusProvider({ children }) {
     return buses; // Show all buses regardless of departure time
   }, [buses]);
 
-  // Auto-refresh for admins every 30 seconds to sync data
+  // Auto-refresh for admins every 2 minutes (reduced from 30 seconds)
   useEffect(() => {
     if (user?.role === 'admin') {
       const interval = setInterval(() => {
-        setRefreshTrigger(prev => prev + 1);
-      }, 30000); // 30 seconds
+        // Only refresh if user is not actively typing or interacting
+        if (document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+          setRefreshTrigger(prev => prev + 1);
+        }
+      }, 120000); // 2 minutes instead of 30 seconds
       
       return () => clearInterval(interval);
     }

@@ -41,7 +41,25 @@ export default function BusCard({ bus }) {
       navigate("/login");
       return;
     }
-    navigate(`/bus/${bus.id}/seats`);
+    
+    // Use MongoDB _id as primary, fallback to custom id
+    const busId = bus._id || bus.id;
+    if (!busId) {
+      alert("Bus information is incomplete. Please try again.");
+      return;
+    }
+    
+    // Debug logging
+    console.log('Booking bus:', {
+      _id: bus._id,
+      id: bus.id,
+      name: bus.name,
+      route: `${bus.from} → ${bus.to}`,
+      date: new Date(bus.departure).toLocaleDateString('en-IN'),
+      departure: bus.departure
+    });
+    
+    navigate(`/bus/${busId}/seats`);
   };
 
   return (
@@ -57,28 +75,28 @@ export default function BusCard({ bus }) {
       <div className="bus-main-content">
         <div className="bus-header">
           <div className="bus-title">
-            <h3>{bus.name}</h3>
+            <h3>{bus.name || 'Bus Service'}</h3>
             <div className="bus-meta">
-              <span className="operator">🚌 {bus.operator}</span>
-              <span className="bus-number">#{bus.busNumber}</span>
+              <span className="operator">🚌 {bus.operator || 'Bus Operator'}</span>
+              <span className="bus-number">#{bus.busNumber || 'N/A'}</span>
             </div>
           </div>
           <div className="bus-rating">
-            <span className="rating">⭐ {bus.rating.toFixed(1)}</span>
+            <span className="rating">⭐ {(bus.rating || 4.0).toFixed(1)}</span>
           </div>
         </div>
 
         <div className="route-section">
           <div className="route-time">
             <div className="departure">
-              <div className="time">{formatTime(bus.departure)}</div>
-              <div className="city">{bus.from}</div>
+              <div className="time">{bus.departure ? formatTime(bus.departure) : 'TBD'}</div>
+              <div className="city">{bus.from || 'Origin'}</div>
             </div>
             
             <div className="journey-info">
               <div className="duration-line">
                 <div className="line"></div>
-                <div className="duration">{calculateDuration(bus.departure, bus.arrival)}</div>
+                <div className="duration">{bus.departure && bus.arrival ? calculateDuration(bus.departure, bus.arrival) : 'N/A'}</div>
               </div>
               {bus.status?.includes('Delayed') && (
                 <div className="delay-badge">⚠️ Delayed</div>
@@ -86,16 +104,16 @@ export default function BusCard({ bus }) {
             </div>
             
             <div className="arrival">
-              <div className="time">{formatTime(bus.arrival)}</div>
-              <div className="city">{bus.to}</div>
+              <div className="time">{bus.arrival ? formatTime(bus.arrival) : 'TBD'}</div>
+              <div className="city">{bus.to || 'Destination'}</div>
             </div>
           </div>
         </div>
 
         <div className="bus-features">
           <div className="seats-info">
-            <span className="seats-available">🪑 {bus.availableSeats} seats left</span>
-            <span className="total-seats">of {bus.totalSeats}</span>
+            <span className="seats-available">🪑 {bus.availableSeats || 0} seats left</span>
+            <span className="total-seats">of {bus.totalSeats || 0}</span>
           </div>
           
           <div className="amenities">
@@ -111,7 +129,7 @@ export default function BusCard({ bus }) {
 
       <div className="bus-booking">
         <div className="price-section">
-          <div className="price">₹{bus.fare}</div>
+          <div className="price">₹{bus.fare || 500}</div>
           <div className="price-label">per person</div>
         </div>
         
@@ -119,15 +137,9 @@ export default function BusCard({ bus }) {
           <button 
             className="book-btn"
             onClick={handleSelectSeats}
-            disabled={bus.availableSeats === 0}
+            disabled={(bus.availableSeats || 0) === 0}
           >
-            {bus.availableSeats === 0 ? "Sold Out" : "Book Now"}
-          </button>
-          
-          <button className="track-btn" onClick={() => {
-            window.open(`https://maps.google.com/maps?q=${bus.from}+to+${bus.to}+bus+route`, '_blank');
-          }}>
-            📍 Live Track
+            {(bus.availableSeats || 0) === 0 ? "Sold Out" : "Book Now"}
           </button>
         </div>
         

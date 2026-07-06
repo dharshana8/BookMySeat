@@ -26,6 +26,8 @@ export default function SearchResults() {
 
   useEffect(() => {
     const performSearch = async () => {
+      if (loading) return; // Prevent multiple simultaneous searches
+      
       setLoading(true);
       try {
         console.log("Searching with:", { ...searchData, filters, sortBy });
@@ -43,11 +45,16 @@ export default function SearchResults() {
     if (searchData.from && searchData.to && searchData.date) {
       performSearch();
     } else {
-      setBuses([]);
+      // Show all available buses when no search criteria
+      if (!loading) {
+        setBuses(availableBuses);
+      }
     }
-  }, [searchData, filters, sortBy, searchBuses]);
+  }, [searchData.from, searchData.to, searchData.date, filters, sortBy]);
 
   const handleNewSearch = async (data) => {
+    if (loading) return; // Prevent search while another is in progress
+    
     setSearchData(data);
     setLoading(true);
     try {
@@ -136,9 +143,11 @@ export default function SearchResults() {
               <div className="loading">Searching buses...</div>
             ) : buses.length > 0 ? (
               <>
-                {(showAll ? buses : buses.slice(0, 20)).map(bus => (
-                  <BusCard key={bus.id} bus={bus} />
-                ))}
+                <div className="search-results-grid">
+                  {(showAll ? buses : buses.slice(0, 20)).map(bus => (
+                    <BusCard key={bus._id || bus.id} bus={bus} />
+                  ))}
+                </div>
                 {buses.length > 20 && !showAll && (
                   <div className="see-more-section">
                     <button onClick={() => setShowAll(true)} className="see-more-btn">
@@ -210,50 +219,78 @@ export default function SearchResults() {
               </div>
             ) : (
               <div className="popular-routes-section">
-                <h3>Available Buses</h3>
-                <p>Book your journey with our featured buses</p>
+                <h3>Available Buses - Next 5 Days</h3>
+                <p>Book your journey with buses available from today</p>
 
-                <div className="today-buses">
-                  {(showAll ? availableBuses : availableBuses.slice(0, 20)).map(bus => (
-                    <div key={bus.id} className="bus-showcase">
-                      <img src="https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=300&h=200&fit=crop" alt={bus.type} className="bus-image" />
-                      <div className="bus-showcase-info">
-                        <h4>{bus.from} → {bus.to}</h4>
-                        <p>{bus.name} - {bus.type}</p>
-                        <div className="bus-date-info">
-                          <span className="travel-date">📅 {new Date(bus.departure).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                          <span className="departure-time">🕐 {new Date(bus.departure).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
-                        </div>
-                        <div className="bus-details-mini">
-                          <span className="detail-item">🚌 {bus.operator}</span>
-                          <span className="detail-item">⭐ {bus.rating.toFixed(1)}</span>
-                          <span className="detail-item">🪑 {bus.availableSeats}/{bus.totalSeats} seats</span>
-                        </div>
-                        <div className="amenities-mini">
-                          {bus.amenities?.slice(0, 3).map((amenity, idx) => (
-                            <span key={idx} className="amenity-mini">{amenity}</span>
-                          ))}
-                          {bus.amenities?.length > 3 && <span className="amenity-mini">+{bus.amenities.length - 3}</span>}
-                        </div>
-                        <span className="showcase-price">₹{bus.fare}</span>
-                        <button className="try-booking-btn" onClick={() => {
-                          navigate(`/bus/${bus.id}/seats`);
-                        }}>
-                          Try Booking
-                        </button>
+                {/* Show buses for next 5 days */}
+                {(() => {
+                  const next5Days = [];
+                  const today = new Date();
+                  
+                  for (let i = 0; i < 5; i++) {
+                    const date = new Date(today);
+                    date.setDate(today.getDate() + i);
+                    
+                    const dayBuses = availableBuses.filter(bus => {
+                      const busDate = new Date(bus.departure);
+                      return busDate.toDateString() === date.toDateString();
+                    });
+                    
+                    if (dayBuses.length > 0) {
+                      next5Days.push({
+                        date: date,
+                        dateStr: date.toLocaleDateString('en-IN', { 
+                          weekday: 'short', 
+                          day: 'numeric', 
+                          month: 'short' 
+                        }),
+                        buses: dayBuses.slice(0, 8) // Show 8 buses per day
+                      });
+                    }
+                  }
+                  
+                  return next5Days.map((day, dayIndex) => (
+                    <div key={dayIndex} className="day-section">
+                      <h4 className="day-header">
+                        📅 {day.dateStr} ({day.buses.length} buses available)
+                      </h4>
+                      <div className="day-buses">
+                        {day.buses.map(bus => (
+                          <div key={bus.id} className="bus-showcase">
+                            <img src="https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=300&h=200&fit=crop" alt={bus.type} className="bus-image" />
+                            <div className="bus-showcase-info">
+                              <h4>{bus.from} → {bus.to}</h4>
+                              <p>{bus.name} - {bus.type}</p>
+                              <div className="bus-date-info">
+                                <span className="travel-date">📅 {day.dateStr}</span>
+                                <span className="departure-time">🕐 {new Date(bus.departure).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                              </div>
+                              <div className="bus-details-mini">
+                                <span className="detail-item">🚌 {bus.operator}</span>
+                                <span className="detail-item">⭐ {bus.rating.toFixed(1)}</span>
+                                <span className="detail-item">🪑 {bus.availableSeats}/{bus.totalSeats} seats</span>
+                              </div>
+                              <div className="amenities-mini">
+                                {bus.amenities?.slice(0, 3).map((amenity, idx) => (
+                                  <span key={idx} className="amenity-mini">{amenity}</span>
+                                ))}
+                                {bus.amenities?.length > 3 && <span className="amenity-mini">+{bus.amenities.length - 3}</span>}
+                              </div>
+                              <span className="showcase-price">₹{bus.fare}</span>
+                              <button className="book-now-btn" onClick={() => {
+                                navigate(`/bus/${bus.id || bus._id}/seats`);
+                              }}>
+                                Book Now
+                              </button>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
-                  ))}
-                </div>
-                {!showAll && availableBuses.length > 20 && (
-                  <div className="see-more-section">
-                    <button onClick={() => setShowAll(true)} className="see-more-btn">
-                      See More Buses ({availableBuses.length - 20} more)
-                    </button>
-                  </div>
-                )}
+                  ));
+                })()}
 
-                <h3 style={{ marginTop: '40px' }}>Popular Routes</h3>
+                <h3 style={{ marginTop: '40px' }}>Quick Route Search</h3>
                 <div className="popular-routes-grid">
                   {(() => {
                     const routes = {};

@@ -1,13 +1,17 @@
 [build]
   base = "client"
-  command = "npm install && npm run build"
   publish = "client/dist"
+  command = "npm run build:prod"
 
 [build.environment]
-  VITE_API_URL = "https://bookmyseat-server.onrender.com"
-  VITE_NODE_ENV = "production"
+  NODE_VERSION = "18"
 
 [[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
+
+[[headers]]
+  for = "/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useBus } from "../context/BusContext";
 import { useAuth } from "../context/AuthContext";
@@ -19,16 +19,111 @@ export default function SeatSelection() {
   const [couponMessage, setCouponMessage] = useState("");
   const [couponStatus, setCouponStatus] = useState("");
 
-  const bus = buses.find(b => b.id === id);
+  const [bus, setBus] = useState(null);
+  const [busLoading, setBusLoading] = useState(true);
+
+  // Fetch bus data on component mount
+  useEffect(() => {
+    const fetchBus = async () => {
+      setBusLoading(true);
+      console.log('SeatSelection: Looking for bus ID:', id);
+      
+      // First try to find in context
+      const contextBus = buses.find(b => {
+        const mongoId = b._id?.toString();
+        const customId = b.id?.toString();
+        const searchId = id.toString();
+        return mongoId === searchId || customId === searchId;
+      });
+      
+      if (contextBus) {
+        console.log('SeatSelection: Found bus in context:', contextBus.name);
+        setBus(contextBus);
+        setBusLoading(false);
+        return;
+      }
+      
+      // If not in context, fetch from API
+      console.log('SeatSelection: Bus not in context, fetching from API...');
+      try {
+        const API = import.meta.env.PROD 
+          ? (import.meta.env.VITE_API_URL || 'https://bookmyseat-server.onrender.com')
+          : 'http://localhost:5000';
+        
+        console.log('SeatSelection: Fetching from:', `${API}/api/buses/${id}`);
+        const response = await fetch(`${API}/api/buses/${id}`);
+        
+        if (response.ok) {
+          const busData = await response.json();
+          console.log('SeatSelection: Fetched bus from API:', busData.name);
+          setBus(busData);
+        } else {
+          console.error('SeatSelection: Bus not found in API, status:', response.status);
+          setBus(null);
+        }
+      } catch (error) {
+        console.error('SeatSelection: Error fetching bus:', error);
+        setBus(null);
+      }
+      
+      setBusLoading(false);
+    };
+    
+    if (id) {
+      fetchBus();
+    }
+  }, [id, buses]);
+
+  if (busLoading) {
+    return (
+      <div style={{padding: '20px', textAlign: 'center', minHeight: '50vh', display: 'flex', flexDirection: 'column', justifyContent: 'center'}}>
+        <h3>Loading bus information...</h3>
+        <p>Please wait while we fetch the bus details.</p>
+        <p style={{fontSize: '12px', color: '#666'}}>Bus ID: {id}</p>
+      </div>
+    );
+  }
 
   if (!bus) {
-    return <div>Bus not found</div>;
+    return (
+      <div style={{padding: '20px', textAlign: 'center'}}>
+        <h3>Bus not found</h3>
+        <p>The bus you selected (ID: {id}) could not be found.</p>
+        <p>This might be because:</p>
+        <ul style={{textAlign: 'left', display: 'inline-block'}}>
+          <li>The bus ID is incorrect</li>
+          <li>The bus data hasn't loaded yet</li>
+          <li>There's a routing issue</li>
+        </ul>
+        <button onClick={() => navigate('/search')} style={{padding: '10px 20px', background: '#d32f2f', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', marginRight: '10px'}}>
+          Search Again
+        </button>
+        <button onClick={() => window.location.reload()} style={{padding: '10px 20px', background: '#2196f3', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer'}}>
+          Refresh Page
+        </button>
+      </div>
+    );
   }
 
   if (!user) {
-    alert("Please login to book tickets");
-    navigate("/login");
-    return null;
+    return (
+      <div style={{padding: '20px', textAlign: 'center', minHeight: '50vh', display: 'flex', flexDirection: 'column', justifyContent: 'center'}}>
+        <h3>Please login to book tickets</h3>
+        <p>You need to be logged in to access the seat selection page.</p>
+        <button 
+          onClick={() => navigate("/login")} 
+          style={{padding: '10px 20px', background: '#d32f2f', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', margin: '10px'}}
+        >
+          Go to Login
+        </button>
+        <button 
+          onClick={() => navigate("/")} 
+          style={{padding: '10px 20px', background: '#666', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer'}}
+        >
+          Go Home
+        </button>
+      </div>
+    );
   }
 
   const generateSeats = () => {
@@ -36,38 +131,38 @@ export default function SeatSelection() {
     const layout = bus.seatLayout || "2+2";
     const [left, right] = layout.split("+").map(Number);
     const totalCols = left + right;
-    const rows = Math.ceil(bus.totalSeats / totalCols);
+    const totalSeats = bus.totalSeats || 40; // Default to 40 seats
+    const rows = Math.ceil(totalSeats / totalCols);
+    let seatCount = 0;
 
-    for (let row = 1; row <= rows; row++) {
+    for (let row = 1; row <= rows && seatCount < totalSeats; row++) {
       const rowSeats = [];
 
       // Left side seats
-      for (let col = 1; col <= left; col++) {
+      for (let col = 1; col <= left && seatCount < totalSeats; col++) {
         const seatNumber = `${row}${String.fromCharCode(64 + col)}`;
-        if (seats.length < bus.totalSeats) {
-          rowSeats.push({
-            number: seatNumber,
-            isBooked: bus.bookedSeats.includes(seatNumber),
-            isSelected: selectedSeats.includes(seatNumber),
-            side: "left"
-          });
-        }
+        rowSeats.push({
+          number: seatNumber,
+          isBooked: bus.bookedSeats?.includes(seatNumber) || false,
+          isSelected: selectedSeats.includes(seatNumber),
+          side: "left"
+        });
+        seatCount++;
       }
 
       // Aisle space
       rowSeats.push({ isAisle: true });
 
       // Right side seats
-      for (let col = 1; col <= right; col++) {
+      for (let col = 1; col <= right && seatCount < totalSeats; col++) {
         const seatNumber = `${row}${String.fromCharCode(64 + left + col)}`;
-        if (seats.length < bus.totalSeats) {
-          rowSeats.push({
-            number: seatNumber,
-            isBooked: bus.bookedSeats.includes(seatNumber),
-            isSelected: selectedSeats.includes(seatNumber),
-            side: "right"
-          });
-        }
+        rowSeats.push({
+          number: seatNumber,
+          isBooked: bus.bookedSeats?.includes(seatNumber) || false,
+          isSelected: selectedSeats.includes(seatNumber),
+          side: "right"
+        });
+        seatCount++;
       }
 
       seats.push(rowSeats);
@@ -77,7 +172,7 @@ export default function SeatSelection() {
   };
 
   const handleSeatClick = async (seatNumber) => {
-    if (bus.bookedSeats.includes(seatNumber)) return;
+    if (bus.bookedSeats?.includes(seatNumber)) return;
 
     let newSeats;
     if (selectedSeats.includes(seatNumber)) {
@@ -92,38 +187,17 @@ export default function SeatSelection() {
     }
     
     setSelectedSeats(newSeats);
-    
-    // Hold seats for 10 minutes
-    if (newSeats.length > 0) {
-      try {
-        await holdSeats({ busId: bus.id, seats: newSeats });
-        
-        // Clear existing timer
-        if (holdTimer) clearTimeout(holdTimer);
-        
-        // Set new timer to clear selection after 10 minutes
-        const timer = setTimeout(() => {
-          setSelectedSeats([]);
-          alert('Seat selection expired. Please select again.');
-        }, 10 * 60 * 1000);
-        setHoldTimer(timer);
-      } catch (err) {
-        console.error('Failed to hold seats:', err);
-      }
-    } else {
-      if (holdTimer) clearTimeout(holdTimer);
-    }
   };
 
   const applyCoupon = () => {
     const coupons = {
-      "FIRST10": { discount: 10, type: "percentage", minAmount: 200 },
-      "SAVE50": { discount: 50, type: "fixed", minAmount: 300 },
-      "WEEKEND20": { discount: 20, type: "percentage", minAmount: 400 }
+      "SAVE20": { discount: 20, type: "percentage", minAmount: 200 },
+      "FLAT100": { discount: 100, type: "fixed", minAmount: 500 },
+      "FIRST50": { discount: 50, type: "fixed", minAmount: 300 }
     };
 
     const coupon = coupons[couponCode.toUpperCase()];
-    const totalAmount = selectedSeats.length * bus.fare;
+    const totalAmount = selectedSeats.length * (bus.fare || 800);
 
     if (!coupon) {
       setCouponMessage("Invalid coupon code");
@@ -139,13 +213,15 @@ export default function SeatSelection() {
       return;
     }
 
+    let discountAmount;
     if (coupon.type === "percentage") {
-      setDiscount((totalAmount * coupon.discount) / 100);
+      discountAmount = Math.round((totalAmount * coupon.discount) / 100);
     } else {
-      setDiscount(coupon.discount);
+      discountAmount = coupon.discount;
     }
-
-    setCouponMessage(`Coupon ${couponCode.toUpperCase()} applied! You saved ₹${coupon.type === "percentage" ? Math.round((totalAmount * coupon.discount) / 100) : coupon.discount}`);
+    
+    setDiscount(discountAmount);
+    setCouponMessage(`Coupon ${couponCode.toUpperCase()} applied! You saved ₹${discountAmount}`);
     setCouponStatus("success");
     setTimeout(() => setCouponMessage(""), 3000);
   };
@@ -326,10 +402,15 @@ export default function SeatSelection() {
       return;
     }
     
+    if (!bus || (!bus._id && !bus.id)) {
+      alert("Bus information is incomplete. Please try again.");
+      return;
+    }
+    
     setLoading(true);
     try {
       const booking = await createBooking({
-        busId: bus.id,
+        busId: bus._id?.toString() || bus.id?.toString(),
         seats: selectedSeats,
         totalAmount: totalAmount,
         discount: discount
@@ -362,21 +443,29 @@ export default function SeatSelection() {
     navigate("/my-account");
   };
 
-  const totalAmount = selectedSeats.length * bus.fare;
-  const finalAmount = totalAmount - discount;
+  const totalAmount = selectedSeats.length * (bus.fare || 800);
+  const finalAmount = Math.max(0, totalAmount - discount);
   const seatLayout = generateSeats();
 
   return (
     <div className="seat-selection-page">
       <div className="seat-container">
         <div className="bus-info">
-          <h2>{bus.name}</h2>
-          <p>{bus.from} → {bus.to}</p>
-          <p>{new Date(bus.departure).toLocaleString()}</p>
+          <h2>{bus.name || 'Bus Service'}</h2>
+          <p>{bus.from || 'Origin'} → {bus.to || 'Destination'}</p>
+          <p>{bus.departure ? new Date(bus.departure).toLocaleDateString('en-IN', {
+            weekday: 'long',
+            year: 'numeric', 
+            month: 'long',
+            day: 'numeric'
+          }) + ' at ' + new Date(bus.departure).toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit'
+          }) : 'Schedule TBD'}</p>
           <div className="bus-details">
-            <span className="bus-type">{bus.type}</span>
-            <span className="seat-layout">Layout: {bus.seatLayout}</span>
-            <span className="fare">₹{bus.fare} per seat</span>
+            <span className="bus-type">{bus.type || 'AC Seater'}</span>
+            <span className="seat-layout">Layout: {bus.seatLayout || '2+2'}</span>
+            <span className="fare">₹{bus.fare || 500} per seat</span>
           </div>
         </div>
 

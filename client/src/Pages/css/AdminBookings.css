@@ -5,19 +5,51 @@
 }
 
 .admin-bookings-header {
-  text-align: center;
+  background: white;
+  padding: 25px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
   margin-bottom: 30px;
 }
 
 .admin-bookings-header h1 {
-  font-size: 2.5rem;
+  font-size: 2rem;
   color: #2c3e50;
-  margin-bottom: 10px;
+  margin: 0 0 15px 0;
 }
 
-.admin-bookings-header p {
-  color: #7f8c8d;
-  font-size: 1.1rem;
+.bookings-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+.total-count {
+  background: #3498db;
+  color: white;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.reset-btn {
+  background: #e74c3c;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-size: 0.9rem;
+}
+
+.reset-btn:hover {
+  background: #c0392b;
+  transform: translateY(-1px);
 }
 
 .bookings-controls {
@@ -260,6 +292,28 @@
   min-height: 50vh;
   font-size: 1.2rem;
   color: #7f8c8d;
+}
+
+/* Invalid booking styles */
+.invalid-booking {
+  background-color: #fdf2f2 !important;
+  border-left: 4px solid #e74c3c;
+}
+
+.invalid-booking:hover {
+  background-color: #fce8e8 !important;
+}
+
+.invalid-badge {
+  display: block;
+  background: #e74c3c;
+  color: white;
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  border-radius: 10px;
+  margin-top: 4px;
+  text-transform: uppercase;
+  font-weight: 600;
 }
 
 @media (max-width: 768px) {

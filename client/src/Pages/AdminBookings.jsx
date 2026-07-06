@@ -6,50 +6,35 @@ import "./css/AdminBookings.css";
 
 export default function AdminBookings() {
   const { user } = useAuth();
-  const { getAllBookings, clearAllBookingsDB } = useBus();
+  const { bookings, clearAllBookings } = useBus();
   const navigate = useNavigate();
-  const [bookings, setBookings] = useState([]);
   const [filteredBookings, setFilteredBookings] = useState([]);
   const [filter, setFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!user || user.role !== "admin") {
       navigate("/login");
       return;
     }
-
-    const loadBookings = async () => {
-      try {
-        const data = await getAllBookings();
-        setBookings(data);
-      } catch (error) {
-        console.error("Error loading bookings:", error);
-        setBookings([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadBookings();
-  }, [user, navigate, getAllBookings]);
+  }, [user, navigate]);
 
   useEffect(() => {
     const filterBookings = () => {
-      let filtered = [...bookings];
+      let filtered = [...(bookings || [])];
 
       if (filter !== "all") {
-        filtered = filtered.filter(booking => booking.status.toLowerCase() === filter);
+        filtered = filtered.filter(booking => booking.status?.toLowerCase() === filter);
       }
 
       if (searchTerm) {
         filtered = filtered.filter(booking =>
-          booking.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          booking.id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
           booking.user?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
           booking.user?.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          booking.bus?.from?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          booking.bus?.to?.toLowerCase().includes(searchTerm.toLowerCase())
+          (booking.bus?.from || booking.busDetails?.from)?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (booking.bus?.to || booking.busDetails?.to)?.toLowerCase().includes(searchTerm.toLowerCase())
         );
       }
 
@@ -81,34 +66,31 @@ export default function AdminBookings() {
 
   return (
     <div className="admin-bookings-page">
-      <div className="admin-bookings-header">
-        <h1>Manage Bookings</h1>
-        <p>View and manage all customer bookings</p>
-        <button
-          onClick={async () => {
-            if (window.confirm('WARNING: This will delete ALL booking history for ALL users. This action cannot be undone. Are you sure?')) {
-              try {
-                await clearAllBookingsDB();
-                alert('All bookings have been cleared.');
-                window.location.reload(); // force full reload
-              } catch (e) {
-                alert('Failed to clear bookings');
-              }
-            }
-          }}
-          style={{
-            backgroundColor: '#e74c3c',
-            color: 'white',
-            padding: '8px 16px',
-            border: 'none',
-            borderRadius: '4px',
-            marginTop: '10px',
-            cursor: 'pointer'
-          }}
-        >
-          ⚠️ Clear All History
-        </button>
-      </div>
+        <div className="admin-bookings-header">
+          <h1>All Bookings</h1>
+          <div className="bookings-summary">
+            <span className="total-count">{(bookings || []).length} total bookings</span>
+            <button
+              className="reset-btn"
+              onClick={async () => {
+                if (window.confirm('WARNING: This will delete ALL booking history for ALL users. This action cannot be undone. Are you sure?')) {
+                  try {
+                    console.log('Starting booking reset...');
+                    const result = await clearAllBookings();
+                    console.log('Reset result:', result);
+                    alert(result.message || 'All bookings have been cleared.');
+                    window.location.reload();
+                  } catch (e) {
+                    console.error('Reset error:', e);
+                    alert('Failed to clear bookings: ' + e.message);
+                  }
+                }
+              }}
+            >
+              🗑️ Reset All Bookings
+            </button>
+          </div>
+        </div>
 
       <div className="bookings-controls">
         <div className="search-box">
@@ -126,25 +108,25 @@ export default function AdminBookings() {
             className={filter === "all" ? "filter-tab active" : "filter-tab"}
             onClick={() => setFilter("all")}
           >
-            All ({bookings.length})
+            All ({(bookings || []).length})
           </button>
           <button
             className={filter === "confirmed" ? "filter-tab active" : "filter-tab"}
             onClick={() => setFilter("confirmed")}
           >
-            Confirmed ({bookings.filter(b => b.status?.toLowerCase() === 'confirmed').length})
+            Confirmed ({(bookings || []).filter(b => b.status?.toLowerCase() === 'confirmed').length})
           </button>
           <button
             className={filter === "pending" ? "filter-tab active" : "filter-tab"}
             onClick={() => setFilter("pending")}
           >
-            Pending ({bookings.filter(b => b.status?.toLowerCase() === 'pending').length})
+            Pending ({(bookings || []).filter(b => b.status?.toLowerCase() === 'pending').length})
           </button>
           <button
             className={filter === "cancelled" ? "filter-tab active" : "filter-tab"}
             onClick={() => setFilter("cancelled")}
           >
-            Cancelled ({bookings.filter(b => b.status?.toLowerCase() === 'cancelled').length})
+            Cancelled ({(bookings || []).filter(b => b.status?.toLowerCase() === 'cancelled').length})
           </button>
         </div>
       </div>
@@ -152,19 +134,19 @@ export default function AdminBookings() {
       <div className="bookings-stats">
         <div className="stat-card">
           <h3>Total Revenue</h3>
-          <p>{formatCurrency(bookings.filter(b => b.status !== 'Cancelled').reduce((sum, b) => sum + (b.payment?.finalAmount || 0), 0))}</p>
+          <p>{formatCurrency((bookings || []).filter(b => b.status !== 'Cancelled').reduce((sum, b) => sum + (b.payment?.finalAmount || 0), 0))}</p>
         </div>
         <div className="stat-card">
           <h3>Total Refunds</h3>
-          <p>{formatCurrency(bookings.filter(b => b.status === 'Cancelled').reduce((sum, b) => sum + (b.cancellation?.refundAmount || 0), 0))}</p>
+          <p>{formatCurrency((bookings || []).filter(b => b.status === 'Cancelled').reduce((sum, b) => sum + (b.cancellation?.refundAmount || 0), 0))}</p>
         </div>
         <div className="stat-card">
           <h3>Today's Bookings</h3>
-          <p>{bookings.filter(b => new Date(b.createdAt).toDateString() === new Date().toDateString()).length}</p>
+          <p>{(bookings || []).filter(b => new Date(b.createdAt).toDateString() === new Date().toDateString()).length}</p>
         </div>
         <div className="stat-card">
           <h3>Active Bookings</h3>
-          <p>{bookings.filter(b => b.status?.toLowerCase() === 'confirmed').length}</p>
+          <p>{(bookings || []).filter(b => b.status?.toLowerCase() === 'confirmed').length}</p>
         </div>
       </div>
 
@@ -190,9 +172,16 @@ export default function AdminBookings() {
               </tr>
             </thead>
             <tbody>
-              {filteredBookings.map((booking) => (
-                <tr key={booking.id}>
-                  <td className="booking-id">{booking.id}</td>
+              {filteredBookings.map((booking) => {
+                const isInvalid = !booking.isValid || !booking.user || !booking.seats;
+                const busInfo = booking.bus || booking.busDetails || {};
+                
+                return (
+                <tr key={booking.id} className={isInvalid ? 'invalid-booking' : ''}>
+                  <td className="booking-id">
+                    {booking.id}
+                    {isInvalid && <span className="invalid-badge">Invalid Booking</span>}
+                  </td>
                   <td>
                     <div className="customer-info">
                       <div className="customer-name">{booking.user?.name || 'N/A'}</div>
@@ -201,13 +190,13 @@ export default function AdminBookings() {
                   </td>
                   <td>
                     <div className="route-info">
-                      <span className="route">{booking.bus?.from || 'N/A'} → {booking.bus?.to || 'N/A'}</span>
-                      <div className="bus-info">{booking.bus?.name || 'N/A'}</div>
+                      <span className="route">{busInfo.from || 'N/A'} → {busInfo.to || 'N/A'}</span>
+                      <div className="bus-info">{busInfo.name || 'N/A'}</div>
                     </div>
                   </td>
                   <td>
-                    {booking.bus?.departure ?
-                      new Date(booking.bus.departure).toLocaleDateString('en-IN') : 'N/A'}
+                    {busInfo.departure ?
+                      new Date(busInfo.departure).toLocaleDateString('en-IN') : 'N/A'}
                   </td>
                   <td>
                     <span className="seats-info">{booking.seats?.join(', ') || 'N/A'}</span>
@@ -223,9 +212,9 @@ export default function AdminBookings() {
                   <td>
                     <span
                       className="status-badge"
-                      style={{ backgroundColor: getStatusColor(booking.status) }}
+                      style={{ backgroundColor: isInvalid ? '#e74c3c' : getStatusColor(booking.status) }}
                     >
-                      {booking.status || 'Unknown'}
+                      {isInvalid ? 'Invalid' : (booking.status || 'Unknown')}
                     </span>
                     {booking.status === 'Cancelled' && booking.cancellation && (
                       <div style={{fontSize: '11px', marginTop: '4px', color: '#e74c3c'}}>
@@ -234,25 +223,30 @@ export default function AdminBookings() {
                     )}
                   </td>
                   <td>
-                    {new Date(booking.createdAt).toLocaleDateString('en-IN')}
+                    {booking.createdAt ? new Date(booking.createdAt).toLocaleDateString('en-IN') : 'N/A'}
                   </td>
                   <td>
                     <div className="action-buttons">
                       <button className="action-btn view-btn" title="View Details">
                         👁️
                       </button>
-                      <button className="action-btn edit-btn" title="Edit Booking">
-                        ✏️
-                      </button>
-                      {booking.status?.toLowerCase() === 'confirmed' && (
-                        <button className="action-btn cancel-btn" title="Cancel Booking">
-                          ❌
-                        </button>
+                      {!isInvalid && (
+                        <>
+                          <button className="action-btn edit-btn" title="Edit Booking">
+                            ✏️
+                          </button>
+                          {booking.status?.toLowerCase() === 'confirmed' && (
+                            <button className="action-btn cancel-btn" title="Cancel Booking">
+                              ❌
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}}
             </tbody>
           </table>
         )}

@@ -17,7 +17,12 @@ router.post('/:id/hold', auth, async (req, res) => {
       return res.status(400).json({ message: 'No seats selected' });
     }
     
-    const bus = await Bus.findOne({ id: req.params.id });
+    const bus = await Bus.findOne({ 
+      $or: [
+        { id: req.params.id },
+        { _id: req.params.id }
+      ]
+    });
     if (!bus) return res.status(404).json({ message: 'Bus not found' });
     
     // Clean expired holds
@@ -228,13 +233,33 @@ router.get('/bookings/:bookingId/track', auth, async (req, res) => {
 // Clear all bookings (admin only)
 router.delete('/admin/bookings/clear', auth, requireAdmin, async (req, res) => {
   try {
-    await Booking.deleteMany({});
-    // Reset all bus seats
-    await Bus.updateMany({}, { $set: { bookedSeats: [], availableSeats: '$totalSeats' } });
-    return res.json({ message: 'All bookings cleared successfully' });
+    console.log('🗑️ Clearing all bookings...');
+    
+    // Delete all bookings
+    const deleteResult = await Booking.deleteMany({});
+    console.log(`Deleted ${deleteResult.deletedCount} bookings`);
+    
+    // Reset all bus seats properly
+    const buses = await Bus.find();
+    let busesUpdated = 0;
+    
+    for (const bus of buses) {
+      bus.bookedSeats = [];
+      bus.availableSeats = bus.totalSeats || 40;
+      bus.heldSeats = [];
+      await bus.save();
+      busesUpdated++;
+    }
+    
+    console.log(`Reset ${busesUpdated} buses`);
+    
+    return res.json({ 
+      success: true,
+      message: `All bookings cleared successfully. ${deleteResult.deletedCount} bookings deleted, ${busesUpdated} buses reset.`
+    });
   } catch (err) {
-    console.error(err);
-    return res.status(500).json({ message: 'Server error' });
+    console.error('Clear bookings error:', err);
+    return res.status(500).json({ message: 'Server error: ' + err.message });
   }
 });
 

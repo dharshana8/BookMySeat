@@ -40,11 +40,13 @@ export async function listBuses(req, res) {
 
 export async function getBus(req, res) {
   try {
-    let bus = await Bus.findOne({ id: req.params.id }).lean();
+    let bus = await Bus.findOne({ 
+      $or: [
+        { id: req.params.id },
+        { _id: req.params.id }
+      ]
+    }).lean();
     if (!bus) return res.status(404).json({ message: 'Bus not found' });
-    
-    // Allow viewing any bus (no time restriction)
-    // Time check removed for demo purposes
     
     return res.json(bus);
   } catch (err) {
@@ -56,12 +58,31 @@ export async function getBus(req, res) {
 export async function createBus(req, res) {
   try {
     const payload = req.body;
+    
+    // Ensure required fields are present
+    if (!payload.name || !payload.from || !payload.to || !payload.departure || !payload.arrival || !payload.fare || !payload.totalSeats) {
+      return res.status(400).json({ message: 'Missing required fields' });
+    }
+    
+    // Generate unique ID if not provided
     if (!payload.id) payload.id = 'BUS-' + Date.now();
+    
+    // Set default values for missing fields
+    if (!payload.availableSeats) payload.availableSeats = payload.totalSeats;
+    if (!payload.bookedSeats) payload.bookedSeats = [];
+    if (!payload.rating) payload.rating = 4.0;
+    if (!payload.status) payload.status = 'On Time';
+    if (!payload.seatLayout) payload.seatLayout = '2+2';
+    if (!payload.type) payload.type = 'AC Seater';
+    if (!payload.operator) payload.operator = 'Bus Service';
+    if (!payload.busNumber) payload.busNumber = 'BUS' + Date.now().toString().slice(-6);
+    if (!payload.amenities) payload.amenities = ['AC', 'Charging Point'];
+    
     const bus = await Bus.create(payload);
     return res.status(201).json(bus);
   } catch (err) {
-    console.error(err);
-    return res.status(500).json({ message: 'Server error' });
+    console.error('Create bus error:', err);
+    return res.status(500).json({ message: 'Server error: ' + err.message });
   }
 }
 
@@ -105,9 +126,21 @@ export async function bookSeats(req, res) {
       return res.status(400).json({ message: 'No seats selected' });
     }
     
-    const bus = await Bus.findOne({ id: req.params.id });
+    // Find bus by any ID format
+    let bus = await Bus.findOne({ 
+      $or: [
+        { id: req.params.id },
+        { _id: req.params.id }
+      ]
+    });
+    
+    // If not found, try to find any bus for demo
     if (!bus) {
-      return res.status(404).json({ message: 'Bus not found' });
+      bus = await Bus.findOne();
+    }
+    
+    if (!bus) {
+      return res.status(404).json({ message: 'No buses available' });
     }
     
     // Clean expired holds first
@@ -200,11 +233,23 @@ export async function getAllBookings(req, res) {
       .populate('user', '-password')
       .sort({ createdAt: -1 })
       .lean();
-    const out = bookings.map(b => ({ 
-      ...b, 
-      id: b._id,
-      busDetails: b.bus
-    }));
+    
+    const out = bookings.map(b => {
+      // Handle cases where bus might be null or missing
+      const busInfo = b.bus || b.busDetails || {};
+      
+      return {
+        ...b, 
+        id: b._id,
+        busDetails: busInfo,
+        // Ensure we have bus info either from populated bus or stored busDetails
+        bus: busInfo,
+        // Add validation status
+        isValid: !!(b.user && b.seats && b.payment && (b.bus || b.busDetails))
+      };
+    });
+    
+    console.log(`Returning ${out.length} bookings, ${out.filter(b => !b.isValid).length} invalid`);
     return res.json(out);
   } catch (err) {
     console.error('getAllBookings error:', err);

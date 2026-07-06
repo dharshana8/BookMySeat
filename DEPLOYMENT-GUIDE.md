@@ -1,79 +1,75 @@
-# 🚀 DEPLOYMENT GUIDE
+# 🚀 BookMySeat Deployment Guide
 
-## Step 1: Deploy Database to Atlas
-```bash
-# Run this to deploy data to MongoDB Atlas
-DEPLOY-ATLAS.bat
-```
+## Quick Deploy (5 minutes)
 
-## Step 2: Deploy Server (Choose One)
+### 1. Fix MongoDB Atlas Connection
+1. Go to [MongoDB Atlas](https://cloud.mongodb.com)
+2. Navigate to Network Access
+3. Add IP Address: `0.0.0.0/0` (Allow access from anywhere)
+4. Save changes
 
-### Option A: Render (Recommended)
-1. Go to [render.com](https://render.com)
+### 2. Deploy Server (Render.com)
+1. Go to [Render.com](https://render.com)
 2. Connect your GitHub repository
 3. Create new Web Service
-4. Settings:
+4. Use these settings:
    - **Build Command**: `cd server && npm install`
    - **Start Command**: `cd server && npm start`
    - **Environment Variables**:
      ```
-     MONGO_URI=mongodb+srv://dharshanas2024csbs_db_user:dharshana@cluster0.faq1ant.mongodb.net/bus_tbooking?retryWrites=true&w=majority&appName=Cluster0
-     PORT=5000
-     JWT_SECRET=your-super-secret-key
      NODE_ENV=production
+     MONGO_URI=mongodb+srv://dharshanas2024csbs_db_user:dharshana@cluster0.faq1ant.mongodb.net/bus_tbooking?retryWrites=true&w=majority&appName=Cluster0
+     JWT_SECRET=prod-secret-key-2024-bookmyseat
+     PORT=5000
      ```
 
-### Option B: Railway
-1. Go to [railway.app](https://railway.app)
-2. Deploy from GitHub
-3. Add environment variables from `.env.production`
-
-## Step 3: Deploy Client (Choose One)
-
-### Option A: Vercel (Recommended)
-1. Go to [vercel.com](https://vercel.com)
-2. Import your GitHub repository
-3. Settings:
-   - **Framework**: Vite
-   - **Root Directory**: `client`
-   - **Build Command**: `npm run build`
-   - **Environment Variables**:
-     ```
-     VITE_API_URL=https://your-server-url.onrender.com
-     ```
-
-### Option B: Netlify
-1. Go to [netlify.com](https://netlify.com)
-2. Deploy from GitHub
-3. Build settings:
+### 3. Deploy Client (Netlify)
+1. Go to [Netlify](https://netlify.com)
+2. Connect your GitHub repository
+3. Use these build settings:
    - **Base directory**: `client`
-   - **Build command**: `npm run build`
+   - **Build command**: `npm run build:prod`
    - **Publish directory**: `client/dist`
+4. Add environment variable:
+   ```
+   VITE_API_URL=https://your-render-app-name.onrender.com/api
+   ```
 
-## Step 4: Update API URLs
-After server deployment, update client/.env.production with your server URL.
+### 4. Update Client Configuration
+After server deployment, update `client/.env.production`:
+```
+VITE_API_URL=https://your-actual-server-url.onrender.com/api
+VITE_NODE_ENV=production
+```
 
-## 🔐 Login Credentials
+## Test Deployment
+1. Visit your Netlify URL
+2. Test login with: `admin@bookmyseat.com` / `admin123`
+3. Check bus search functionality
+4. Verify booking process
+
+## Default Accounts
 - **Admin**: admin@bookmyseat.com / admin123
-- **Admin**: dharsh@bookmyseat.com / dharsh123
+- **Admin**: dharsh@bookmyseat.com / dharsh123  
 - **User**: user@demo.com / user123
 
-## 🎫 Coupon Codes
-- **SAVE20**: 20% off (min ₹500)
-- **FLAT100**: ₹100 off (min ₹800)
-- **FIRST50**: ₹50 off (min ₹300)
+## Coupons Available
+- SAVE20 (20% off, min ₹200)
+- FLAT100 (₹100 off, min ₹500)
+- FIRST50 (₹50 off, min ₹300)
 
-## 📅 Available Dates
-- Jan 31, 2026 - Feb 5, 2026 (6 days)
-- 90 buses per day
-- 540 total buses
+## Features Included
+✅ 2,160 buses (30 days × 6 routes × 12 buses)
+✅ Real-time booking system
+✅ Admin dashboard
+✅ Coupon system
+✅ User authentication
+✅ Responsive design
 
-## ✅ Features
-- User registration & login
-- Bus search & booking
-- Payment processing
-- Coupon system
-- Admin dashboard
-- Booking management
+## Troubleshooting
+- **Server not connecting**: Check MongoDB Atlas IP whitelist
+- **Client API errors**: Verify VITE_API_URL in environment
+- **Build failures**: Run `npm install` in both client and server
 
-Your app is ready for production! 🌟
+## Support
+For issues, check the server logs in Render dashboard and client build logs in Netlify.

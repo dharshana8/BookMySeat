@@ -6,13 +6,17 @@ import places from "../data/places"; // if you have places.js in data folder
 export default function SearchBar({ onSearch }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [date, setDate] = useState('2026-01-31'); 
+  const [date, setDate] = useState(() => {
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  }); 
   const [fromSuggestions, setFromSuggestions] = useState([]);
   const [toSuggestions, setToSuggestions] = useState([]);
   const [activeField, setActiveField] = useState("");
 
   React.useEffect(() => {
-    setDate('2026-01-31');
+    const today = new Date();
+    setDate(today.toISOString().split('T')[0]);
   }, []);
 
   function handleFromInput(value) {
@@ -81,7 +85,7 @@ export default function SearchBar({ onSearch }) {
     onSearch({ from: from.trim(), to: to.trim(), date });
   }
 
-  const today = '2026-01-31';
+  const today = new Date().toISOString().split('T')[0];
 
   return (
     <div className="searchBar-container">

@@ -9,7 +9,6 @@ import contactRoutes from './Routes/Contactroute.js';
 import User from './Model/Usermodel.js';
 import Bus from './Model/Busmodel.js';
 import Coupon from './Model/Couponmodel.js';
-import Booking from './Model/Bookingmodel.js';
 import bcrypt from 'bcryptjs';
 
 dotenv.config();
@@ -17,11 +16,12 @@ dotenv.config();
 const app = express();
 
 app.use(cors({ 
-  origin: ['http://localhost:3000', 'http://localhost:5173', 'http://127.0.0.1:3000', 'http://127.0.0.1:5173'], 
+  origin: ['http://localhost:3000', 'http://localhost:5173', 'https://bookmyseat-client.netlify.app'], 
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
+
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
@@ -29,21 +29,19 @@ app.use('/api/buses', busRoutes);
 app.use('/api/coupons', couponRoutes);
 app.use('/api/contact', contactRoutes);
 
+app.get('/', (req, res) => res.json({ 
+  status: 'success',
+  message: 'BookMySeat API Server - Atlas Connected',
+  timestamp: new Date().toISOString()
+}));
+
 app.use((err, req, res, next) => {
   console.error('Server Error:', err.message);
   res.status(500).json({ error: 'Server error', message: err.message });
 });
 
-app.get('/', (req,res)=> res.json({ 
-  status: 'success',
-  message: 'BookMySeat API Server - All Data Preserved',
-  timestamp: new Date().toISOString()
-}));
-
 function generateBuses() {
   const buses = [];
-  const now = new Date();
-  
   const routes = [
     { from: 'Mumbai', to: 'Pune', distance: 150, duration: 3.5 },
     { from: 'Delhi', to: 'Agra', distance: 230, duration: 4 },
@@ -59,10 +57,9 @@ function generateBuses() {
     { name: 'SRS Travels', types: [{ type: 'Volvo AC', seats: 45, fare: 700 }] }
   ];
   
-  const timeSlots = ['06:00', '12:00', '18:00', '23:00'];
+  const timeSlots = ['10:00', '13:30', '16:45', '20:15', '23:30'];
   
-  // Generate buses for TODAY and next 364 days (365 total)
-  for (let day = 0; day < 365; day++) {
+  for (let day = 0; day < 30; day++) {
     const currentDate = new Date();
     currentDate.setDate(currentDate.getDate() + day);
     
@@ -103,16 +100,15 @@ function generateBuses() {
   return buses;
 }
 
-async function preserveAndSetupData(){
-  try{
+async function setupData() {
+  try {
     const busCount = await Bus.countDocuments();
     const userCount = await User.countDocuments();
     const couponCount = await Coupon.countDocuments();
-    const bookingCount = await Booking.countDocuments();
     
-    console.log(`📊 Existing data: ${busCount} buses, ${userCount} users, ${couponCount} coupons, ${bookingCount} bookings`);
+    console.log(`📊 Current data: ${busCount} buses, ${userCount} users, ${couponCount} coupons`);
     
-    // Always ensure core users exist (don't delete existing ones)
+    // Setup users
     const coreUsers = [
       { name: 'System Admin', email: 'admin@bookmyseat.com', password: 'admin123', role: 'admin' },
       { name: 'Dharsh Kumar', email: 'dharsh@bookmyseat.com', password: 'dharsh123', role: 'admin' },
@@ -128,19 +124,18 @@ async function preserveAndSetupData(){
       }
     }
     
-    // Always ensure coupons exist (don't delete existing ones)
+    // Setup coupons
     if (couponCount === 0) {
       const coupons = [
-        { code: "FIRST10", discount: 10, type: "percentage", minAmount: 200, maxDiscount: 100, expiryDate: new Date('2030-12-31'), isActive: true },
-        { code: "SAVE50", discount: 50, type: "fixed", minAmount: 300, maxDiscount: 50, expiryDate: new Date('2030-12-31'), isActive: true },
-        { code: "WEEKEND20", discount: 20, type: "percentage", minAmount: 400, maxDiscount: 200, expiryDate: new Date('2030-12-31'), isActive: true },
-        { code: "STUDENT15", discount: 15, type: "percentage", minAmount: 250, maxDiscount: 150, expiryDate: new Date('2030-12-31'), isActive: true }
+        { code: "SAVE20", discount: 20, type: "percentage", minAmount: 200, maxDiscount: 100, expiryDate: new Date('2030-12-31'), isActive: true },
+        { code: "FLAT100", discount: 100, type: "fixed", minAmount: 500, maxDiscount: 100, expiryDate: new Date('2030-12-31'), isActive: true },
+        { code: "FIRST50", discount: 50, type: "fixed", minAmount: 300, maxDiscount: 50, expiryDate: new Date('2030-12-31'), isActive: true }
       ];
       await Coupon.insertMany(coupons);
       console.log('✅ Created coupons');
     }
     
-    // Only add buses if none exist (preserve existing buses)
+    // Setup buses
     if (busCount === 0) {
       console.log('🚌 Creating bus data...');
       const buses = generateBuses();
@@ -148,27 +143,33 @@ async function preserveAndSetupData(){
       console.log(`✅ Created ${buses.length} buses`);
     }
     
-    console.log('💾 ALL EXISTING DATA PRESERVED!');
-  }catch(err){
+    console.log('✅ Data setup complete');
+  } catch (err) {
     console.error('Setup error:', err);
   }
 }
 
-async function start(){
-  try{
+async function start() {
+  try {
+    console.log('🚀 Starting BookMySeat Server...');
     await connectDb();
-    await preserveAndSetupData();
+    await setupData();
     
     const port = process.env.PORT || 5000;
     app.listen(port, '0.0.0.0', () => {
-      console.log(`🚀 Server running on port ${port}`);
-      console.log(`📧 Email system active`);
-      console.log(`💾 All existing data preserved`);
+      console.log(`✅ Server running on port ${port}`);
+      console.log(`🌐 API: http://localhost:${port}`);
+      console.log(`📊 Health: http://localhost:${port}/`);
+      console.log(`🎯 Ready for deployment!`);
     });
     
-  }catch(err){
-    console.error('Server start error:', err);
-    setTimeout(start, 3000);
+  } catch (err) {
+    console.error('❌ Server start failed:', err.message);
+    console.log('\n🔧 Fix MongoDB Atlas connection:');
+    console.log('1. Go to https://cloud.mongodb.com');
+    console.log('2. Network Access → Add IP → 0.0.0.0/0');
+    console.log('3. Restart server');
+    process.exit(1);
   }
 }
 

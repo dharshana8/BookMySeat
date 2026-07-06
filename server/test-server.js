@@ -1,59 +1,50 @@
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
-import { connectDb } from './Db/Db.js';
 
-dotenv.config();
+const app = express();
 
-async function testServerStart() {
-  try {
-    console.log('🧪 Testing server startup...');
-    
-    const app = express();
-    app.use(cors());
-    app.use(express.json());
-    
-    await connectDb();
-    console.log('✅ Database connected');
-    
-    app.get('/', (req, res) => {
-      res.json({ 
-        status: 'success',
-        message: 'BookMySeat API Server is running',
-        timestamp: new Date().toISOString()
-      });
-    });
-    
-    const port = process.env.PORT || 5000;
-    const server = app.listen(port, () => {
-      console.log(`✅ Server started successfully on port ${port}`);
-      console.log(`🌐 Test URL: http://localhost:${port}`);
-      
-      // Test the endpoint
-      fetch(`http://localhost:${port}`)
-        .then(res => res.json())
-        .then(data => {
-          console.log('✅ Server response:', data.message);
-          console.log('🎉 Server test completed successfully!');
-          server.close();
-          process.exit(0);
-        })
-        .catch(err => {
-          console.error('❌ Server test failed:', err.message);
-          server.close();
-          process.exit(1);
-        });
-    });
-    
-    server.on('error', (err) => {
-      console.error('❌ Server startup failed:', err.message);
-      process.exit(1);
-    });
-    
-  } catch (error) {
-    console.error('❌ Test failed:', error.message);
-    process.exit(1);
-  }
-}
+app.use(cors({ 
+  origin: ['http://localhost:3000', 'http://localhost:5173'], 
+  credentials: true
+}));
+app.use(express.json());
 
-testServerStart();
+// Mock data
+const mockBus = {
+  _id: "507f1f77bcf86cd799439011",
+  id: "BUS-1769831921333",
+  name: "muruga travels",
+  from: "Coimbatore",
+  to: "Mysore", 
+  departure: new Date(),
+  arrival: new Date(Date.now() + 2 * 60 * 60 * 1000),
+  fare: 400,
+  totalSeats: 50,
+  availableSeats: 48,
+  type: "AC Sleeper",
+  operator: "muruga travels",
+  busNumber: "TN-01-1234",
+  bookedSeats: ["1A", "6A"],
+  amenities: ["WiFi", "Charging Point"]
+};
+
+app.get('/', (req, res) => res.json({ message: 'Test Server Running' }));
+
+app.get('/api/buses', (req, res) => res.json([mockBus]));
+
+app.post('/api/buses/:id/book', (req, res) => {
+  const { seats, payment } = req.body;
+  res.json({
+    id: "BOOK-" + Date.now(),
+    seats,
+    payment,
+    status: 'Confirmed',
+    user: { name: 'Test User', email: 'test@test.com' },
+    busDetails: mockBus
+  });
+});
+
+app.listen(5000, () => {
+  console.log('✅ Test server running on port 5000');
+  console.log('🚌 Mock bus available: muruga travels');
+});
